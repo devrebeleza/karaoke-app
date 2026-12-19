@@ -1,6 +1,7 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { remoteUrl as buildRemoteUrl } from '../../shared/remoteUrl';
 import { songLabel } from '../../shared/types';
 import RoomPanel from '../components/RoomPanel';
 import YouTubePlayer from '../components/YouTubePlayer';
@@ -39,7 +40,7 @@ export default function Tv() {
 
   const current = state?.current ?? null;
   const next = state?.queue.slice(0, 2) ?? [];
-  const remoteUrl = `http://${ip ?? location.hostname}:${location.port || 80}/remote/${code}`;
+  const remoteUrl = buildRemoteUrl(code, location, ip);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">

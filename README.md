@@ -31,6 +31,10 @@ Si el celular no conecta, suele ser el firewall de Windows: permití Node.js en 
 - **Remoto** (`/remote/<código>`): pestañas **Agregar** (link o id de YouTube), **En cola** (en vivo, con quién pidió y quién canta; «Saltar» solo para quien pidió el tema que suena) y **Cantantes**.
 - **Cantantes y sorteo**: anotá cantantes (aunque no tengan celular) y tocá **🎲 Sortear**. Se sortea el orden de los cantantes y la cola se reordena por turnos: un tema de cada uno, en el orden sorteado, y vuelta a empezar. El tema que suena no se toca. Al agregar un tema podés elegir quién canta.
 
+## Publicarla en Render (gratis)
+
+Vercel/Netlify no sirven: necesitan un servidor siempre encendido por los sockets y las salas en memoria. En [Render](https://render.com): *New → Blueprint*, elegí este repo y se usa `render.yaml` (Web Service gratuito, `npm run build` + `npm start`). La URL queda `https://<nombre-del-servicio>.onrender.com`; el QR de la TV usa esa URL sola. Limitaciones del plan gratis: se duerme tras ~15 min sin tráfico (la primera visita tarda ~1 min) y al dormirse se pierden las salas.
+
 ## Estructura
 
 - `server/room.ts` — lógica pura de la sala (agregar, avanzar, saltar, error, cantantes, sorteo) + `room.test.ts`
