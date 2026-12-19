@@ -1,0 +1,134 @@
+import type { Notice, RoomState, Song } from '../shared/types';
+import { songLabel } from '../shared/types';
+import { shuffle } from '../shared/shuffle';
+
+export { shuffle };
+
+/** Lógica pura de una sala: sin sockets, sin red, sin reloj. Cada función devuelve una sala nueva. */
+export interface Room extends Omit<RoomState, 'connected'> {
+  /** Contador para ids de canciones y avisos. */
+  seq: number;
+}
+
+export type Actor = { kind: 'tv' } | { kind: 'remote'; id: string };
+
+export type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
+
+export const MAX_QUEUE = 100;
+export const MAX_SINGERS = 30;
+export const MAX_NAME = 30;
+
+export function createRoom(code: string): Room {
+  return { code, current: null, queue: [], singers: [], notice: null, seq: 0 };
+}
+
+export interface NewSong {
+  videoId: string;
+  singer: string;
+  addedBy: string;
+  addedById: string;
+}
+
+/** Agrega un tema. Si no suena nada, empieza a sonar enseguida. */
+export function addSong(room: Room, input: NewSong): Result<{ room: Room; song: Song }> {
+  const singer = input.singer.trim().slice(0, MAX_NAME);
+  const addedBy = input.addedBy.trim().slice(0, MAX_NAME);
+  if (!singer || !addedBy) return { ok: false, error: 'Falta el nombre' };
+  if (room.queue.length >= MAX_QUEUE) return { ok: false, error: 'La cola está llena' };
+
+  const song: Song = {
+    id: room.seq + 1,
+    videoId: input.videoId,
+    title: null,
+    singer,
+    addedBy,
+    addedById: input.addedById,
+  };
+  const next: Room = { ...room, seq: song.id };
+  return room.current
+    ? { ok: true, song, room: { ...next, queue: [...room.queue, song] } }
+    : { ok: true, song, room: { ...next, current: song } };
+}
+
+/** Pasa al siguiente tema (o a "nada" si la cola está vacía). */
+export function advance(room: Room): Room {
+  const [next, ...rest] = room.queue;
+  return { ...room, current: next ?? null, queue: rest };
+}
+
+/** El reproductor avisa que terminó un video. Se ignora si ya no es el actual (evita saltos dobles). */
+export function endSong(room: Room, songId: number): Room {
+  return room.current?.id === songId ? advance(room) : room;
+}
+
+/** El reproductor no pudo reproducir el video: avisa y salta al siguiente. */
+export function reportError(room: Room, songId: number, code: number | string): Room {
+  if (room.current?.id !== songId) return room;
+  const failed = room.current;
+  const next = advance(room);
+  const notice: Notice = {
+    id: next.seq + 1,
+    text: `No se puede reproducir «${songLabel(failed)}» (error ${code}). Se salta al siguiente.`,
+  };
+  return { ...next, seq: notice.id, notice };
+}
+
+/** La TV puede saltar siempre; un celular solo si pidió el tema que suena. */
+export function skipCurrent(room: Room, actor: Actor): Result<{ room: Room }> {
+  if (!room.current) return { ok: false, error: 'No hay nada sonando' };
+  if (actor.kind === 'remote' && actor.id !== room.current.addedById) {
+    return { ok: false, error: 'Solo quien pidió la canción puede saltarla' };
+  }
+  return { ok: true, room: advance(room) };
+}
+
+export function setTitle(room: Room, songId: number, title: string): Room {
+  const patch = (s: Song): Song => (s.id === songId ? { ...s, title } : s);
+  return {
+    ...room,
+    current: room.current ? patch(room.current) : null,
+    queue: room.queue.map(patch),
+  };
+}
+
+export function addSinger(room: Room, rawName: string): Result<{ room: Room }> {
+  const name = rawName.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
+  if (!name) return { ok: false, error: 'Falta el nombre' };
+  if (room.singers.some((s) => s.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, error: 'Ese cantante ya está anotado' };
+  }
+  if (room.singers.length >= MAX_SINGERS) return { ok: false, error: 'Hay demasiados cantantes' };
+  return { ok: true, room: { ...room, singers: [...room.singers, name] } };
+}
+
+export function removeSinger(room: Room, name: string): Room {
+  return { ...room, singers: room.singers.filter((s) => s !== name) };
+}
+
+/**
+ * Sortea el orden de los cantantes y reordena la cola por turnos: un tema de cada cantante
+ * siguiendo el orden sorteado, y vuelta a empezar. El tema que suena no se toca, y los temas
+ * de un mismo cantante conservan su orden relativo. Quien canta sin estar anotado va al final.
+ */
+export function drawSingers(room: Room, random: () => number = Math.random): Result<{ room: Room }> {
+  if (room.singers.length === 0) return { ok: false, error: 'Anotá al menos un cantante' };
+
+  const singers = shuffle(room.singers, random);
+  const key = (name: string) => name.toLowerCase();
+  const order = singers.map(key);
+  for (const song of room.queue) {
+    if (!order.includes(key(song.singer))) order.push(key(song.singer));
+  }
+
+  const buckets = new Map<string, Song[]>(order.map((k) => [k, []]));
+  for (const song of room.queue) buckets.get(key(song.singer))!.push(song);
+
+  const queue: Song[] = [];
+  while (queue.length < room.queue.length) {
+    for (const k of order) {
+      const song = buckets.get(k)!.shift();
+      if (song) queue.push(song);
+    }
+  }
+  return { ok: true, room: { ...room, singers, queue } };
+}
