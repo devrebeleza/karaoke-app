@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CATALOG, catalogGenres, type CatalogSong } from '../../shared/catalog';
 import { useSessionState } from '../lib/useSessionState';
 import PreviewPlayer from './PreviewPlayer';
+import SingerSelect, { resolveSinger, singerOptions } from './SingerSelect';
 import { button, field, type Emit } from './ui';
 
 const PREVIEW_SECONDS = 15;
@@ -15,28 +16,29 @@ interface Preview {
 }
 
 /** Lista pre-armada de canciones populares con letra (solistas y dúos). */
-export default function CatalogTab({ name, singers, emit }: { name: string; singers: string[]; emit: Emit }) {
+export default function CatalogTab({ self, singers, emit }: { self: string | null; singers: string[]; emit: Emit }) {
   const [duet, setDuet] = useSessionState('karaoke:catalog:duet', false);
   const [genre, setGenre] = useSessionState('karaoke:catalog:genre', '');
   const [filter, setFilter] = useSessionState('karaoke:catalog:filter', '');
-  const [singer, setSinger] = useState(name);
+  const [singer, setSinger] = useState('');
   const [partner, setPartner] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [addedIds, setAddedIds] = useSessionState<string[]>('karaoke:catalog:added', []);
   const [preview, setPreview] = useState<Preview | null>(null);
 
-  const people = [name, ...singers.filter((s) => s.toLowerCase() !== name.toLowerCase())];
+  const people = singerOptions(self, singers);
   const genres = catalogGenres(duet);
   const q = filter.trim().toLowerCase();
   const songs = CATALOG.filter(
     (s) => s.duet === duet && (!genre || s.genre === genre) && (!q || `${s.title} ${s.artist}`.toLowerCase().includes(q)),
   );
 
-  const who = people.includes(singer) ? singer : name;
+  const who = resolveSinger(people, singer);
   const singerLabel = duet && partner.trim() ? `${who} y ${partner.trim()}` : who;
 
   async function add(song: CatalogSong) {
+    if (!who) return setMsg('Anotá quién canta');
     if (duet && !partner.trim()) return setMsg('Elegí con quién canta el dúo');
     setBusy(song.id);
     setMsg('');
@@ -81,17 +83,7 @@ export default function CatalogTab({ name, singers, emit }: { name: string; sing
         ))}
       </div>
 
-      <div className="flex items-center gap-2">
-        <label className="text-sm text-violet-200/70">Canta</label>
-        <select className={`${field} py-2`} value={who} onChange={(e) => setSinger(e.target.value)}>
-          {people.map((o) => (
-            <option key={o} value={o} className="text-black">
-              {o}
-              {o === name ? ' (yo)' : ''}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SingerSelect self={self} singers={singers} value={singer} onChange={setSinger} />
       {duet && (
         <div className="flex items-center gap-2">
           <label className="text-sm text-violet-200/70">Con</label>

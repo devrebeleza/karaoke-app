@@ -4,6 +4,7 @@ import { useSessionState } from '../lib/useSessionState';
 import type { useRoom } from '../lib/useRoom';
 import CatalogTab from './CatalogTab';
 import PreviewPlayer from './PreviewPlayer';
+import SingerSelect, { resolveSinger, singerOptions } from './SingerSelect';
 import { button, field, type Emit } from './ui';
 
 export { button, field };
@@ -11,7 +12,8 @@ export { button, field };
 type Tab = 'add' | 'popular' | 'queue' | 'singers';
 
 /** Pestañas Agregar / En cola / Cantantes. Las usan el celular y la TV (en la PC). */
-export default function RoomPanel({ state, name, clientId, emit }: { state: RoomState | null; name: string; clientId: string; emit: Emit }) {
+/** `self`: nombre propio para poder cantar; null en la TV si no tiene nombre guardado. */
+export default function RoomPanel({ state, self, clientId, emit }: { state: RoomState | null; self: string | null; clientId: string; emit: Emit }) {
   const [tab, setTab] = useSessionState<Tab>('karaoke:tab', 'add');
   const total = (state?.current ? 1 : 0) + (state?.queue.length ?? 0);
   const tabs: [Tab, string][] = [
@@ -34,8 +36,8 @@ export default function RoomPanel({ state, name, clientId, emit }: { state: Room
         ))}
       </nav>
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        {tab === 'add' && <AddTab name={name} singers={state?.singers ?? []} emit={emit} />}
-        {tab === 'popular' && <CatalogTab name={name} singers={state?.singers ?? []} emit={emit} />}
+        {tab === 'add' && <AddTab self={self} singers={state?.singers ?? []} emit={emit} />}
+        {tab === 'popular' && <CatalogTab self={self} singers={state?.singers ?? []} emit={emit} />}
         {tab === 'queue' && <QueueTab state={state} clientId={clientId} emit={emit} />}
         {tab === 'singers' && <SingersTab singers={state?.singers ?? []} emit={emit} />}
       </div>
@@ -63,13 +65,13 @@ const PREVIEW_SECONDS = 15;
 const previewStart = (seconds: number) => (seconds > 90 ? 30 : Math.floor(seconds * 0.25));
 const formatViews = (n: number) => new Intl.NumberFormat('es', { notation: 'compact' }).format(n);
 
-function AddTab({ name, singers, emit }: { name: string; singers: string[]; emit: Emit }) {
+function AddTab({ self, singers, emit }: { self: string | null; singers: string[]; emit: Emit }) {
   const [query, setQuery] = useSessionState('karaoke:query', '');
   const [karaoke, setKaraoke] = useState(true);
   const [results, setResults] = useSessionState<Result[] | null>('karaoke:results', null);
   const [searching, setSearching] = useState(false);
   const [link, setLink] = useState('');
-  const [singer, setSinger] = useState(name);
+  const [singer, setSinger] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -77,8 +79,7 @@ function AddTab({ name, singers, emit }: { name: string; singers: string[]; emit
   const [addedIds, setAddedIds] = useSessionState<string[]>('karaoke:added', []);
   const added = new Set(addedIds);
   const [preview, setPreview] = useState<string | null>(null);
-  const options = [name, ...singers.filter((s) => s.toLowerCase() !== name.toLowerCase())];
-  const who = options.includes(singer) ? singer : name;
+  const who = resolveSinger(singerOptions(self, singers), singer);
 
   // Autocompletado (datalist nativo) con una pequeña espera entre teclas.
   useEffect(() => {
@@ -118,6 +119,7 @@ function AddTab({ name, singers, emit }: { name: string; singers: string[]; emit
   }
 
   async function add(input: string, videoId?: string, clear?: () => void) {
+    if (!who) return setMsg('Anotá quién canta');
     setBusy(true);
     const r = await emit('song:add', { input, singer: who });
     setBusy(false);
@@ -130,19 +132,7 @@ function AddTab({ name, singers, emit }: { name: string; singers: string[]; emit
 
   return (
     <div className="flex flex-col gap-4">
-      {options.length > 1 && (
-        <div className="flex items-center gap-2">
-          <label className="text-sm text-violet-200/70">Canta</label>
-          <select className={`${field} py-2`} value={who} onChange={(e) => setSinger(e.target.value)}>
-            {options.map((o) => (
-              <option key={o} value={o} className="text-black">
-                {o}
-                {o === name ? ' (yo)' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <SingerSelect self={self} singers={singers} value={singer} onChange={setSinger} />
 
       <form onSubmit={search} className="flex flex-col gap-2">
         <div className="flex gap-2">
