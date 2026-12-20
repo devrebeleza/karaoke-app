@@ -4,7 +4,8 @@ import { useSessionState } from '../lib/useSessionState';
 import type { useRoom } from '../lib/useRoom';
 import CatalogTab from './CatalogTab';
 import PreviewPlayer from './PreviewPlayer';
-import SingerSelect, { resolveSinger, singerOptions } from './SingerSelect';
+import { defaultSinger, resolveSinger, singerOptions } from '../../shared/singers';
+import SingerSelect from './SingerSelect';
 import { button, field, type Emit } from './ui';
 
 export { button, field };
@@ -15,6 +16,7 @@ type Tab = 'add' | 'popular' | 'queue' | 'singers';
 /** `self`: nombre propio para poder cantar; null en la TV si no tiene nombre guardado. */
 export default function RoomPanel({ state, self, clientId, emit }: { state: RoomState | null; self: string | null; clientId: string; emit: Emit }) {
   const [tab, setTab] = useSessionState<Tab>('karaoke:tab', 'add');
+  const pending = [...(state?.current ? [state.current.singer] : []), ...(state?.queue.map((q) => q.singer) ?? [])];
   const total = (state?.current ? 1 : 0) + (state?.queue.length ?? 0);
   const tabs: [Tab, string][] = [
     ['add', 'Buscar'],
@@ -36,8 +38,8 @@ export default function RoomPanel({ state, self, clientId, emit }: { state: Room
         ))}
       </nav>
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        {tab === 'add' && <AddTab self={self} singers={state?.singers ?? []} emit={emit} />}
-        {tab === 'popular' && <CatalogTab self={self} singers={state?.singers ?? []} emit={emit} />}
+        {tab === 'add' && <AddTab self={self} singers={state?.singers ?? []} pending={pending} emit={emit} />}
+        {tab === 'popular' && <CatalogTab self={self} singers={state?.singers ?? []} pending={pending} emit={emit} />}
         {tab === 'queue' && <QueueTab state={state} clientId={clientId} emit={emit} />}
         {tab === 'singers' && <SingersTab singers={state?.singers ?? []} emit={emit} />}
       </div>
@@ -65,7 +67,7 @@ const PREVIEW_SECONDS = 15;
 const previewStart = (seconds: number) => (seconds > 90 ? 30 : Math.floor(seconds * 0.25));
 const formatViews = (n: number) => new Intl.NumberFormat('es', { notation: 'compact' }).format(n);
 
-function AddTab({ self, singers, emit }: { self: string | null; singers: string[]; emit: Emit }) {
+function AddTab({ self, singers, pending, emit }: { self: string | null; singers: string[]; pending: string[]; emit: Emit }) {
   const [query, setQuery] = useSessionState('karaoke:query', '');
   const [karaoke, setKaraoke] = useState(true);
   const [results, setResults] = useSessionState<Result[] | null>('karaoke:results', null);
@@ -79,7 +81,8 @@ function AddTab({ self, singers, emit }: { self: string | null; singers: string[
   const [addedIds, setAddedIds] = useSessionState<string[]>('karaoke:added', []);
   const added = new Set(addedIds);
   const [preview, setPreview] = useState<string | null>(null);
-  const who = resolveSinger(singerOptions(self, singers), singer);
+  const options = singerOptions(self, singers);
+  const who = resolveSinger(options, singer, defaultSinger(options, self, pending));
 
   // Autocompletado (datalist nativo) con una pequeña espera entre teclas.
   useEffect(() => {
@@ -126,13 +129,14 @@ function AddTab({ self, singers, emit }: { self: string | null; singers: string[
     if (r.ok) {
       clear?.();
       if (videoId) setAddedIds((prev) => [...new Set([...prev, videoId])]);
+      if (!self) setSinger(''); // en la TV el siguiente tema vuelve a sugerir al que menos canta
       setMsg('✓ Agregada a la cola');
     } else setMsg(r.error ?? 'No se pudo agregar');
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <SingerSelect self={self} singers={singers} value={singer} onChange={setSinger} />
+      <SingerSelect self={self} singers={singers} pending={pending} value={singer} onChange={setSinger} />
 
       <form onSubmit={search} className="flex flex-col gap-2">
         <div className="flex gap-2">
