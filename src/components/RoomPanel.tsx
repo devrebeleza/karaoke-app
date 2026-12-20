@@ -2,32 +2,32 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { songLabel, type RoomState, type Song } from '../../shared/types';
 import { useSessionState } from '../lib/useSessionState';
 import type { useRoom } from '../lib/useRoom';
+import CatalogTab from './CatalogTab';
 import PreviewPlayer from './PreviewPlayer';
+import { button, field, type Emit } from './ui';
 
-export const field =
-  'w-full rounded-xl border border-violet-500/30 bg-white/5 px-4 py-3 text-lg outline-none placeholder:text-violet-200/40 focus:border-violet-400';
-export const button =
-  'rounded-xl bg-violet-600 px-4 py-3 text-lg font-semibold transition hover:bg-violet-500 active:scale-[.98] disabled:opacity-50';
+export { button, field };
 
-type Tab = 'add' | 'queue' | 'singers';
+type Tab = 'add' | 'popular' | 'queue' | 'singers';
 
 /** Pestañas Agregar / En cola / Cantantes. Las usan el celular y la TV (en la PC). */
 export default function RoomPanel({ state, name, clientId, emit }: { state: RoomState | null; name: string; clientId: string; emit: Emit }) {
   const [tab, setTab] = useSessionState<Tab>('karaoke:tab', 'add');
   const total = (state?.current ? 1 : 0) + (state?.queue.length ?? 0);
   const tabs: [Tab, string][] = [
-    ['add', 'Agregar'],
+    ['add', 'Buscar'],
+    ['popular', 'Populares'],
     ['queue', `En cola${total ? ` (${total})` : ''}`],
     ['singers', 'Cantantes'],
   ];
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <nav className="grid grid-cols-3 gap-1 px-4">
+      <nav className="grid grid-cols-4 gap-1 px-4">
         {tabs.map(([id, label]) => (
           <button
             key={id}
             onClick={() => setTab(id)}
-            className={`rounded-lg px-2 py-2 text-sm font-semibold ${tab === id ? 'bg-violet-600' : 'bg-white/5 text-violet-200/70'}`}
+            className={`rounded-lg px-1 py-2 text-xs font-semibold ${tab === id ? 'bg-violet-600' : 'bg-white/5 text-violet-200/70'}`}
           >
             {label}
           </button>
@@ -35,6 +35,7 @@ export default function RoomPanel({ state, name, clientId, emit }: { state: Room
       </nav>
       <div className="flex-1 overflow-y-auto px-4 py-4">
         {tab === 'add' && <AddTab name={name} singers={state?.singers ?? []} emit={emit} />}
+        {tab === 'popular' && <CatalogTab name={name} singers={state?.singers ?? []} emit={emit} />}
         {tab === 'queue' && <QueueTab state={state} clientId={clientId} emit={emit} />}
         {tab === 'singers' && <SingersTab singers={state?.singers ?? []} emit={emit} />}
       </div>
@@ -42,7 +43,6 @@ export default function RoomPanel({ state, name, clientId, emit }: { state: Room
   );
 }
 
-type Emit = ReturnType<typeof useRoom>['emit'];
 
 interface Result {
   videoId: string;
