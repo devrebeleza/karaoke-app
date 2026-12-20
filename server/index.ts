@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { parseYouTubeId } from '../shared/youtube';
 import { detectLocalIp } from './net';
+import { catalogById, catalogLabel } from '../shared/catalog';
+import { resolveCatalogVideo } from './catalogVideo';
 import { searchVideos, suggest } from './search';
 import { RoomStore } from './store';
 
@@ -42,6 +44,16 @@ app.get('/api/suggest', async (req, res) => {
     res.json({ suggestions: await suggest(q) });
   } catch {
     res.json({ suggestions: [] });
+  }
+});
+app.get('/api/catalog/:id/video', async (req, res) => {
+  const song = catalogById(req.params.id);
+  if (!song) return res.status(404).json({ error: 'No existe esa canción' });
+  try {
+    const video = await resolveCatalogVideo(song);
+    return video ? res.json(video) : res.status(404).json({ error: 'No se encontró un video con letra' });
+  } catch {
+    return res.status(502).json({ error: 'No se pudo buscar en YouTube' });
   }
 });
 app.get('/api/rooms/:code', (req, res) => res.json({ exists: store.has(req.params.code) }));
@@ -94,16 +106,30 @@ io.on('connection', (socket: Socket) => {
     store.broadcast(code);
   });
 
-  socket.on('song:add', (p: Record<string, unknown>, ack: Ack = noop) => {
+  socket.on('song:add', async (p: Record<string, unknown>, ack: Ack = noop) => {
     if (!session) return ack({ ok: false, error: 'No estás en una sala' });
-    const videoId = parseYouTubeId(str(p?.input));
-    if (!videoId) return ack({ ok: false, error: 'No es un link de YouTube válido' });
-    const r = store.addSong(session.code, {
-      videoId,
-      singer: str(p?.singer, 30) || session.name || 'TV',
-      addedBy: session.name || 'TV',
-      addedById: session.clientId,
-    });
+    const { code, clientId, name } = session;
+    let videoId: string | null;
+    let title: string | undefined;
+    if (typeof p?.catalogId === 'string') {
+      const song = catalogById(p.catalogId);
+      if (!song) return ack({ ok: false, error: 'No existe esa canción' });
+      try {
+        videoId = (await resolveCatalogVideo(song))?.videoId ?? null;
+      } catch {
+        return ack({ ok: false, error: 'No se pudo buscar en YouTube' });
+      }
+      if (!videoId) return ack({ ok: false, error: 'No se encontró un video con letra' });
+      title = catalogLabel(song);
+    } else {
+      videoId = parseYouTubeId(str(p?.input));
+      if (!videoId) return ack({ ok: false, error: 'No es un link de YouTube válido' });
+    }
+    const r = store.addSong(
+      code,
+      { videoId, singer: str(p?.singer, 60) || name || 'TV', addedBy: name || 'TV', addedById: clientId },
+      title,
+    );
     ack(r.ok ? { ok: true } : r);
   });
 

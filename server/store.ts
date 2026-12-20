@@ -67,13 +67,18 @@ export class RoomStore {
     return r;
   }
 
-  addSong(code: string, input: NewSong): Result<object> {
+  /** `title` evita consultar oEmbed cuando ya se conoce (catálogo). */
+  addSong(code: string, input: NewSong, title?: string): Result<object> {
     const room = this.rooms.get(code);
     if (!room) return { ok: false, error: 'No existe esa sala' };
     const r = addSong(room, input);
     if (!r.ok) return r;
-    this.set(code, r.room);
     const { id, videoId } = r.song;
+    if (title) {
+      this.set(code, setTitle(r.room, id, title));
+      return { ok: true };
+    }
+    this.set(code, r.room);
     void this.lookupTitle(videoId).then((title) => {
       const current = this.rooms.get(code);
       if (title && current) this.set(code, setTitle(current, id, title));

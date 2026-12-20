@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import RoomPanel, { button, field } from '../components/RoomPanel';
+import RoomPanel from '../components/RoomPanel';
+import { button, field } from '../components/ui';
 import { getClientId, getName, setName } from '../lib/identity';
 import { useRoom } from '../lib/useRoom';
 
