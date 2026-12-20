@@ -12,7 +12,8 @@ import { useRoom } from '../lib/useRoom';
 
 export default function Tv() {
   const { code = '' } = useParams();
-  const name = getName() || 'TV';
+  const savedName = getName();
+  const name = savedName || 'TV';
   const { state, status, error, emit } = useRoom(code, 'tv', name);
   const [panelOpen, setPanelOpen] = useState(false);
   const [showQr, setShowQr] = useSessionState('karaoke:tv:qr', true);
@@ -96,7 +97,7 @@ export default function Tv() {
 
       {panelOpen && (
         <aside className="absolute bottom-0 right-0 top-20 z-20 w-full max-w-md rounded-tl-2xl border-l border-violet-500/30 bg-[#0b0614]/95 pt-3 shadow-2xl backdrop-blur">
-          <RoomPanel state={state} name={name} clientId={getClientId()} emit={emit} />
+          <RoomPanel state={state} self={savedName || null} clientId={getClientId()} emit={emit} />
         </aside>
       )}
 
@@ -107,28 +108,26 @@ export default function Tv() {
       )}
 
       {showQr ? (
-        <div className="absolute bottom-24 right-4 rounded-2xl bg-white p-3 shadow-xl">
-          <button
-            onClick={() => setShowQr(false)}
-            className="absolute -right-2 -top-2 h-7 w-7 rounded-full bg-black/80 text-sm font-bold text-white hover:bg-violet-600"
-            aria-label="Ocultar QR"
-            title="Ocultar QR"
-          >
-            ✕
-          </button>
+        <div className="absolute bottom-40 right-4 z-10 rounded-2xl bg-white p-3 shadow-xl">
           <QRCodeSVG value={remoteUrl} size={140} />
           <div className="mt-1 text-center text-xs font-semibold text-black">Escaneá para pedir</div>
+          <button
+            onClick={() => setShowQr(false)}
+            className="mt-2 w-full rounded-lg bg-black/80 px-2 py-1 text-xs font-semibold text-white hover:bg-violet-600"
+          >
+            Ocultar QR
+          </button>
         </div>
       ) : (
         <button
           onClick={() => setShowQr(true)}
-          className="absolute bottom-24 right-4 rounded-xl bg-black/60 px-4 py-2 text-sm font-semibold text-violet-100 backdrop-blur hover:bg-violet-600"
+          className="absolute bottom-40 right-4 z-10 rounded-xl bg-black/60 px-4 py-2 text-sm font-semibold text-violet-100 backdrop-blur hover:bg-violet-600"
         >
           ▣ Mostrar QR
         </button>
       )}
 
-      <div className="absolute inset-x-0 bottom-0 flex items-center gap-8 bg-gradient-to-t from-black via-black/85 to-transparent px-6 pb-4 pt-10">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-8 bg-gradient-to-t from-black via-black/85 to-transparent px-6 pb-4 pt-10">
         <div className="min-w-0 flex-1">
           {current ? (
             <>
