@@ -6,6 +6,7 @@ import { songLabel } from '../../shared/types';
 import RoomPanel from '../components/RoomPanel';
 import YouTubePlayer from '../components/YouTubePlayer';
 import { getClientId, getName } from '../lib/identity';
+import { useSessionState } from '../lib/useSessionState';
 import { useLocalIp } from '../lib/useInfo';
 import { useRoom } from '../lib/useRoom';
 
@@ -14,6 +15,7 @@ export default function Tv() {
   const name = getName() || 'TV';
   const { state, status, error, emit } = useRoom(code, 'tv', name);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [showQr, setShowQr] = useSessionState('karaoke:tv:qr', true);
   const ip = useLocalIp();
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const noticeId = state?.notice?.id;
@@ -104,30 +106,50 @@ export default function Tv() {
         </div>
       )}
 
-      <div className="absolute bottom-28 right-4 rounded-2xl bg-white p-3 shadow-xl">
-        <QRCodeSVG value={remoteUrl} size={140} />
-        <div className="mt-1 text-center text-xs font-semibold text-black">Escaneá para pedir</div>
-      </div>
+      {showQr ? (
+        <div className="absolute bottom-24 right-4 rounded-2xl bg-white p-3 shadow-xl">
+          <button
+            onClick={() => setShowQr(false)}
+            className="absolute -right-2 -top-2 h-7 w-7 rounded-full bg-black/80 text-sm font-bold text-white hover:bg-violet-600"
+            aria-label="Ocultar QR"
+            title="Ocultar QR"
+          >
+            ✕
+          </button>
+          <QRCodeSVG value={remoteUrl} size={140} />
+          <div className="mt-1 text-center text-xs font-semibold text-black">Escaneá para pedir</div>
+        </div>
+      ) : (
+        <button
+          onClick={() => setShowQr(true)}
+          className="absolute bottom-24 right-4 rounded-xl bg-black/60 px-4 py-2 text-sm font-semibold text-violet-100 backdrop-blur hover:bg-violet-600"
+        >
+          ▣ Mostrar QR
+        </button>
+      )}
 
       <div className="absolute inset-x-0 bottom-0 flex items-center gap-8 bg-gradient-to-t from-black via-black/85 to-transparent px-6 pb-4 pt-10">
         <div className="min-w-0 flex-1">
           {current ? (
             <>
-              <div className="truncate text-2xl font-bold text-white">🎵 {songLabel(current)}</div>
-              <div className="text-lg text-violet-300">Canta: {current.singer}</div>
+              <div className="truncate text-lg font-bold text-white">🎵 {songLabel(current)}</div>
+              <div className="text-sm text-violet-300">Canta: {current.singer}</div>
             </>
           ) : (
-            <div className="text-2xl text-violet-200/70">Esperando la primera canción…</div>
+            <div className="text-lg text-violet-200/70">Esperando la primera canción…</div>
           )}
         </div>
         {next.length > 0 && (
-          <div className="hidden min-w-0 max-w-[45%] flex-1 text-right md:block">
-            <div className="text-xs uppercase tracking-widest text-violet-300/70">Próximos</div>
-            {next.map((s, i) => (
-              <div key={s.id} className="truncate text-lg text-violet-100">
-                {i + 1}. {songLabel(s)} · <span className="text-violet-300">{s.singer}</span>
-              </div>
-            ))}
+          <div className="min-w-0 max-w-[45%] flex-1 text-right">
+            <div className="text-xs uppercase tracking-widest text-violet-300/70">Siguiente canta</div>
+            <div className="truncate text-xl font-bold text-violet-200">🎤 {next[0].singer}</div>
+            <div className="hidden md:block">
+              {next.map((s, i) => (
+                <div key={s.id} className="truncate text-sm text-violet-100/80">
+                  {i + 1}. {songLabel(s)} · <span className="text-violet-300">{s.singer}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
