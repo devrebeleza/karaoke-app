@@ -67,7 +67,7 @@ function RemoteRoom({ code, name }: { code: string; name: string }) {
       </header>
 
       <div className="min-h-0 flex-1">
-        <RoomPanel state={state} name={name} clientId={clientId} emit={emit} />
+        <RoomPanel state={state} self={name} clientId={clientId} emit={emit} />
       </div>
     </div>
   );
