@@ -7,6 +7,7 @@ import { Server, type Socket } from 'socket.io';
 import { isReaction } from '../shared/reactions';
 import { parseYouTubeId } from '../shared/youtube';
 import { detectLocalIp } from './net';
+import { loadCatalog, searchCatalog } from './catalog';
 import { catalogById, catalogLabel } from '../shared/catalog';
 import { resolveCatalogVideo } from './catalogVideo';
 import { searchVideos, suggest } from './search';
@@ -33,12 +34,23 @@ app.get('/api/info', (_req, res) => res.json({ ip: localIp }));
 app.post('/api/rooms', (_req, res) => res.json({ code: store.create() }));
 app.get('/api/search', async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 100);
+  if (req.query.local === '1') {
+    const genre = String(req.query.genre ?? '') || undefined;
+    return res.json({ results: searchCatalog(loadCatalog(), { q, genre, random: req.query.random === '1' }) });
+  }
   if (!q) return res.json({ results: [] });
   try {
     res.json({ results: await searchVideos(q, 20, req.query.random === '1') });
   } catch {
     res.status(502).json({ error: 'No se pudo buscar en YouTube' });
   }
+});
+/** Catálogo local: ?genre=rock&q=soda (ambos opcionales). */
+app.get('/api/catalog', (req, res) => {
+  const genre = String(req.query.genre ?? '') || undefined;
+  const q = String(req.query.q ?? '').trim().slice(0, 100);
+  const songs = loadCatalog();
+  res.json({ genres: [...new Set(songs.map((s) => s.genre))], results: searchCatalog(songs, { q, genre, limit: 500 }) });
 });
 app.get('/api/suggest', async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 100);

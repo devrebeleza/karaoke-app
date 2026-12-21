@@ -59,6 +59,8 @@ interface Result {
 }
 
 const GENRES = ['Pop', 'Rock', 'Rock nacional', 'Baladas', 'Cumbia', 'Salsa', 'Reggaeton', 'Cuarteto', 'Folklore', 'Hip hop', 'Disco', 'Country', 'Reggae', 'Boleros'];
+/** Géneros del catálogo local: [etiqueta, valor en data/catalog.json]. */
+const LOCAL_GENRES: [string, string][] = [['Todos', ''], ['Rock nacional', 'rock'], ['Cumbia', 'cumbia'], ['Pop', 'pop'], ['Baladas', 'balada'], ['Folklore', 'folklore'], ['Latino', 'latino'], ['Internacional', 'internacional']];
 const DECADES = ['', '', '60s', '70s', '80s', '90s', '2000s', '2010s'];
 const pick = <T,>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 
@@ -70,6 +72,7 @@ const formatViews = (n: number) => new Intl.NumberFormat('es', { notation: 'comp
 function AddTab({ self, singers, pending, emit }: { self: string | null; singers: string[]; pending: string[]; emit: Emit }) {
   const [query, setQuery] = useSessionState('karaoke:query', '');
   const [karaoke, setKaraoke] = useState(true);
+  const [local, setLocal] = useSessionState('karaoke:local', false);
   const [results, setResults] = useSessionState<Result[] | null>('karaoke:results', null);
   const [searching, setSearching] = useState(false);
   const [link, setLink] = useState('');
@@ -78,6 +81,7 @@ function AddTab({ self, singers, pending, emit }: { self: string | null; singers
   const [busy, setBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [genre, setGenre] = useState(GENRES[0]);
+  const [localGenre, setLocalGenre] = useState('');
   const [addedIds, setAddedIds] = useSessionState<string[]>('karaoke:added', []);
   const added = new Set(addedIds);
   const [preview, setPreview] = useState<string | null>(null);
@@ -97,11 +101,15 @@ function AddTab({ self, singers, pending, emit }: { self: string | null; singers
     return () => clearTimeout(t);
   }, [query]);
 
-  async function run(q: string, random = false) {
+  async function run(q: string, random = false, genre = '') {
     setSearching(true);
     setMsg('');
     try {
-      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}${random ? '&random=1' : ''}`);
+      const params = new URLSearchParams({ q });
+      if (random) params.set('random', '1');
+      if (local) params.set('local', '1');
+      if (local && genre) params.set('genre', genre);
+      const r = await fetch(`/api/search?${params}`);
       if (!r.ok) throw new Error();
       setResults(((await r.json()) as { results: Result[] }).results);
     } catch {
@@ -112,13 +120,14 @@ function AddTab({ self, singers, pending, emit }: { self: string | null; singers
 
   function search(e: FormEvent) {
     e.preventDefault();
-    if (query.trim()) void run(karaoke ? `${query} karaoke` : query);
+    if (query.trim()) void run(karaoke && !local ? `${query} karaoke` : query);
   }
 
   /** Búsqueda aleatoria: género + una década al azar, resultados en orden aleatorio. */
   function randomSearch() {
     setQuery('');
-    void run(`${genre} karaoke ${pick(DECADES)}`.trim(), true);
+    if (local) void run('', true, localGenre);
+    else void run(`${genre} karaoke ${pick(DECADES)}`.trim(), true);
   }
 
   async function add(input: string, videoId?: string, clear?: () => void) {
@@ -151,18 +160,33 @@ function AddTab({ self, singers, pending, emit }: { self: string | null; singers
           ))}
         </datalist>
         <label className="flex items-center gap-2 text-sm text-violet-200/70">
-          <input type="checkbox" checked={karaoke} onChange={(e) => setKaraoke(e.target.checked)} /> Agregar «karaoke» a la búsqueda
+          <input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} /> Solo en la lista local
         </label>
+        {!local && (
+          <label className="flex items-center gap-2 text-sm text-violet-200/70">
+            <input type="checkbox" checked={karaoke} onChange={(e) => setKaraoke(e.target.checked)} /> Agregar «karaoke» a la búsqueda
+          </label>
+        )}
       </form>
 
       <div className="flex gap-2">
-        <select className={`${field} py-2`} value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Género">
-          {GENRES.map((g) => (
-            <option key={g} className="text-black">
-              {g}
-            </option>
-          ))}
-        </select>
+        {local ? (
+          <select className={`${field} py-2`} value={localGenre} onChange={(e) => setLocalGenre(e.target.value)} aria-label="Género">
+            {LOCAL_GENRES.map(([label, value]) => (
+              <option key={label} value={value} className="text-black">
+                {label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <select className={`${field} py-2`} value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Género">
+            {GENRES.map((g) => (
+              <option key={g} className="text-black">
+                {g}
+              </option>
+            ))}
+          </select>
+        )}
         <button type="button" className={`${button} whitespace-nowrap py-2`} onClick={randomSearch} disabled={searching}>
           🎲 Aleatorio
         </button>
