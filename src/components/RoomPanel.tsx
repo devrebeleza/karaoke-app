@@ -4,7 +4,8 @@ import { useSessionState } from '../lib/useSessionState';
 import type { useRoom } from '../lib/useRoom';
 import CatalogTab from './CatalogTab';
 import PreviewPlayer from './PreviewPlayer';
-import SingerSelect, { resolveSinger, singerOptions } from './SingerSelect';
+import { defaultSinger, resolveSinger, singerOptions } from '../../shared/singers';
+import SingerSelect from './SingerSelect';
 import { button, field, type Emit } from './ui';
 
 export { button, field };
@@ -15,6 +16,7 @@ type Tab = 'add' | 'popular' | 'queue' | 'singers';
 /** `self`: nombre propio para poder cantar; null en la TV si no tiene nombre guardado. */
 export default function RoomPanel({ state, self, clientId, emit }: { state: RoomState | null; self: string | null; clientId: string; emit: Emit }) {
   const [tab, setTab] = useSessionState<Tab>('karaoke:tab', 'add');
+  const pending = [...(state?.current ? [state.current.singer] : []), ...(state?.queue.map((q) => q.singer) ?? [])];
   const total = (state?.current ? 1 : 0) + (state?.queue.length ?? 0);
   const tabs: [Tab, string][] = [
     ['add', 'Buscar'],
@@ -36,8 +38,8 @@ export default function RoomPanel({ state, self, clientId, emit }: { state: Room
         ))}
       </nav>
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        {tab === 'add' && <AddTab self={self} singers={state?.singers ?? []} emit={emit} />}
-        {tab === 'popular' && <CatalogTab self={self} singers={state?.singers ?? []} emit={emit} />}
+        {tab === 'add' && <AddTab self={self} singers={state?.singers ?? []} pending={pending} emit={emit} />}
+        {tab === 'popular' && <CatalogTab self={self} singers={state?.singers ?? []} pending={pending} emit={emit} />}
         {tab === 'queue' && <QueueTab state={state} clientId={clientId} emit={emit} />}
         {tab === 'singers' && <SingersTab singers={state?.singers ?? []} emit={emit} />}
       </div>
@@ -57,6 +59,8 @@ interface Result {
 }
 
 const GENRES = ['Pop', 'Rock', 'Rock nacional', 'Baladas', 'Cumbia', 'Salsa', 'Reggaeton', 'Cuarteto', 'Folklore', 'Hip hop', 'Disco', 'Country', 'Reggae', 'Boleros'];
+/** Géneros del catálogo local: [etiqueta, valor en data/catalog.json]. */
+const LOCAL_GENRES: [string, string][] = [['Todos', ''], ['Rock nacional', 'rock'], ['Cumbia', 'cumbia'], ['Pop', 'pop'], ['Baladas', 'balada'], ['Folklore', 'folklore'], ['Latino', 'latino'], ['Internacional', 'internacional']];
 const DECADES = ['', '', '60s', '70s', '80s', '90s', '2000s', '2010s'];
 const pick = <T,>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
 
@@ -65,9 +69,10 @@ const PREVIEW_SECONDS = 15;
 const previewStart = (seconds: number) => (seconds > 90 ? 30 : Math.floor(seconds * 0.25));
 const formatViews = (n: number) => new Intl.NumberFormat('es', { notation: 'compact' }).format(n);
 
-function AddTab({ self, singers, emit }: { self: string | null; singers: string[]; emit: Emit }) {
+function AddTab({ self, singers, pending, emit }: { self: string | null; singers: string[]; pending: string[]; emit: Emit }) {
   const [query, setQuery] = useSessionState('karaoke:query', '');
   const [karaoke, setKaraoke] = useState(true);
+  const [local, setLocal] = useSessionState('karaoke:local', false);
   const [results, setResults] = useSessionState<Result[] | null>('karaoke:results', null);
   const [searching, setSearching] = useState(false);
   const [link, setLink] = useState('');
@@ -76,10 +81,12 @@ function AddTab({ self, singers, emit }: { self: string | null; singers: string[
   const [busy, setBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [genre, setGenre] = useState(GENRES[0]);
+  const [localGenre, setLocalGenre] = useState('');
   const [addedIds, setAddedIds] = useSessionState<string[]>('karaoke:added', []);
   const added = new Set(addedIds);
   const [preview, setPreview] = useState<string | null>(null);
-  const who = resolveSinger(singerOptions(self, singers), singer);
+  const options = singerOptions(self, singers);
+  const who = resolveSinger(options, singer, defaultSinger(options, self, pending));
 
   // Autocompletado (datalist nativo) con una pequeña espera entre teclas.
   useEffect(() => {
@@ -94,11 +101,15 @@ function AddTab({ self, singers, emit }: { self: string | null; singers: string[
     return () => clearTimeout(t);
   }, [query]);
 
-  async function run(q: string, random = false) {
+  async function run(q: string, random = false, genre = '') {
     setSearching(true);
     setMsg('');
     try {
-      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}${random ? '&random=1' : ''}`);
+      const params = new URLSearchParams({ q });
+      if (random) params.set('random', '1');
+      if (local) params.set('local', '1');
+      if (local && genre) params.set('genre', genre);
+      const r = await fetch(`/api/search?${params}`);
       if (!r.ok) throw new Error();
       setResults(((await r.json()) as { results: Result[] }).results);
     } catch {
@@ -109,13 +120,14 @@ function AddTab({ self, singers, emit }: { self: string | null; singers: string[
 
   function search(e: FormEvent) {
     e.preventDefault();
-    if (query.trim()) void run(karaoke ? `${query} karaoke` : query);
+    if (query.trim()) void run(karaoke && !local ? `${query} karaoke` : query);
   }
 
   /** Búsqueda aleatoria: género + una década al azar, resultados en orden aleatorio. */
   function randomSearch() {
     setQuery('');
-    void run(`${genre} karaoke ${pick(DECADES)}`.trim(), true);
+    if (local) void run('', true, localGenre);
+    else void run(`${genre} karaoke ${pick(DECADES)}`.trim(), true);
   }
 
   async function add(input: string, videoId?: string, clear?: () => void) {
@@ -126,13 +138,14 @@ function AddTab({ self, singers, emit }: { self: string | null; singers: string[
     if (r.ok) {
       clear?.();
       if (videoId) setAddedIds((prev) => [...new Set([...prev, videoId])]);
+      if (!self) setSinger(''); // en la TV el siguiente tema vuelve a sugerir al que menos canta
       setMsg('✓ Agregada a la cola');
     } else setMsg(r.error ?? 'No se pudo agregar');
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <SingerSelect self={self} singers={singers} value={singer} onChange={setSinger} />
+      <SingerSelect self={self} singers={singers} pending={pending} value={singer} onChange={setSinger} />
 
       <form onSubmit={search} className="flex flex-col gap-2">
         <div className="flex gap-2">
@@ -147,18 +160,33 @@ function AddTab({ self, singers, emit }: { self: string | null; singers: string[
           ))}
         </datalist>
         <label className="flex items-center gap-2 text-sm text-violet-200/70">
-          <input type="checkbox" checked={karaoke} onChange={(e) => setKaraoke(e.target.checked)} /> Agregar «karaoke» a la búsqueda
+          <input type="checkbox" checked={local} onChange={(e) => setLocal(e.target.checked)} /> Solo en la lista local
         </label>
+        {!local && (
+          <label className="flex items-center gap-2 text-sm text-violet-200/70">
+            <input type="checkbox" checked={karaoke} onChange={(e) => setKaraoke(e.target.checked)} /> Agregar «karaoke» a la búsqueda
+          </label>
+        )}
       </form>
 
       <div className="flex gap-2">
-        <select className={`${field} py-2`} value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Género">
-          {GENRES.map((g) => (
-            <option key={g} className="text-black">
-              {g}
-            </option>
-          ))}
-        </select>
+        {local ? (
+          <select className={`${field} py-2`} value={localGenre} onChange={(e) => setLocalGenre(e.target.value)} aria-label="Género">
+            {LOCAL_GENRES.map(([label, value]) => (
+              <option key={label} value={value} className="text-black">
+                {label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <select className={`${field} py-2`} value={genre} onChange={(e) => setGenre(e.target.value)} aria-label="Género">
+            {GENRES.map((g) => (
+              <option key={g} className="text-black">
+                {g}
+              </option>
+            ))}
+          </select>
+        )}
         <button type="button" className={`${button} whitespace-nowrap py-2`} onClick={randomSearch} disabled={searching}>
           🎲 Aleatorio
         </button>

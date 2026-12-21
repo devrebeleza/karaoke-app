@@ -31,6 +31,11 @@ Si el celular no conecta, suele ser el firewall de Windows: permití Node.js en 
 - **Remoto** (`/remote/<código>`): pestañas **Agregar** (link o id de YouTube), **En cola** (en vivo, con quién pidió y quién canta; «Saltar» solo para quien pidió el tema que suena) y **Cantantes**.
 - **Cantantes y sorteo**: anotá cantantes (aunque no tengan celular) y tocá **🎲 Sortear**. Se sortea el orden de los cantantes y la cola se reordena por turnos: un tema de cada uno, en el orden sorteado, y vuelta a empezar. El tema que suena no se toca. Al agregar un tema podés elegir quién canta.
 
+## Videos que no se pueden reproducir
+
+1. **Al agregar (servidor):** `checkVideo` consulta oEmbed de YouTube. Si el video no existe, es privado/eliminado (404/400) o tiene la inserción desactivada (401), se rechaza al instante con el motivo y no entra a la cola. Si no se puede verificar (red, límite de YouTube) se deja pasar.
+2. **Al reproducir (TV):** lo que oEmbed no ve (restricción por país o edad) sigue cayendo en el aviso + salto automático.
+
 ## Publicarla en Render (gratis)
 
 Vercel/Netlify no sirven: necesitan un servidor siempre encendido por los sockets y las salas en memoria. En [Render](https://render.com): *New → Blueprint*, elegí este repo y se usa `render.yaml` (Web Service gratuito, `npm run build` + `npm start`). La URL queda `https://<nombre-del-servicio>.onrender.com`; el QR de la TV usa esa URL sola. Limitaciones del plan gratis: se duerme tras ~15 min sin tráfico (la primera visita tarda ~1 min) y al dormirse se pierden las salas.
@@ -43,3 +48,7 @@ Vercel/Netlify no sirven: necesitan un servidor siempre encendido por los socket
 - `src/` — frontend (Inicio, TV, Remoto)
 
 Fuera de alcance por ahora: búsqueda con la API de YouTube, reacciones, PWA, base de datos, cuentas.
+
+## Catálogo de links para karaoke
+
+`data/catalog.json` tiene ~130 temas populares en Argentina (rock nacional, cumbia, pop, folklore, baladas e internacionales) con el link de YouTube de una versión karaoke de cada uno (`artist`, `title`, `genre`, `videoId`, `url`, `channel`, `views`). Se regenera con `npm run catalog` (tarda ~10 min; la lista de temas está en `scripts/songs.ts`). Es scraping sin API key, y los links pueden caer con el tiempo: conviene regenerarlo de vez en cuando.

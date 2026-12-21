@@ -1,8 +1,10 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { remoteUrl as buildRemoteUrl } from '../../shared/remoteUrl';
 import { songLabel } from '../../shared/types';
+import FloatingReactions, { type Floating } from '../components/FloatingReactions';
+import QueuePrecheck from '../components/QueuePrecheck';
 import RoomPanel from '../components/RoomPanel';
 import YouTubePlayer from '../components/YouTubePlayer';
 import { getClientId, getName } from '../lib/identity';
@@ -14,7 +16,12 @@ export default function Tv() {
   const { code = '' } = useParams();
   const savedName = getName();
   const name = savedName || 'TV';
-  const { state, status, error, emit } = useRoom(code, 'tv', name);
+  const [floating, setFloating] = useState<Floating[]>([]);
+  const seq = useRef(0);
+  const { state, status, error, emit } = useRoom(code, 'tv', name, true, (r) =>
+    // Máximo 40 a la vez, para que una ráfaga no sature la pantalla.
+    setFloating((prev) => [...prev.slice(-39), { ...r, id: ++seq.current, left: 5 + Math.random() * 85 }]),
+  );
   const [panelOpen, setPanelOpen] = useState(false);
   const [showQr, setShowQr] = useSessionState('karaoke:tv:qr', true);
   const ip = useLocalIp();
@@ -53,6 +60,9 @@ export default function Tv() {
         onEnded={(songId) => emit('song:ended', { songId })}
         onError={(songId, errCode) => emit('song:error', { songId, code: errCode })}
       />
+
+      <FloatingReactions items={floating} onDone={(id) => setFloating((prev) => prev.filter((f) => f.id !== id))} />
+      <QueuePrecheck songs={state?.queue ?? []} onUnplayable={(songId, errCode) => emit('song:error', { songId, code: errCode })} />
 
       {!current && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-gradient-to-b from-[#1a0b33] to-[#0b0614] text-center">
@@ -142,13 +152,15 @@ export default function Tv() {
           <div className="min-w-0 max-w-[45%] flex-1 text-right">
             <div className="text-xs uppercase tracking-widest text-violet-300/70">Siguiente canta</div>
             <div className="truncate text-xl font-bold text-violet-200">🎤 {next[0].singer}</div>
-            <div className="hidden md:block">
-              {next.map((s, i) => (
-                <div key={s.id} className="truncate text-sm text-violet-100/80">
-                  {i + 1}. {songLabel(s)} · <span className="text-violet-300">{s.singer}</span>
-                </div>
-              ))}
-            </div>
+            <div className="truncate text-sm text-violet-100/80">{songLabel(next[0])}</div>
+            {next[1] && (
+              /* El cantante va primero y no se recorta: si el título es largo, el que se corta es el título. */
+              <div className="mt-1 flex justify-end gap-2 text-xs text-violet-100/60">
+                <span className="flex-none">Luego:</span>
+                <span className="flex-none font-semibold text-violet-300">{next[1].singer}</span>
+                <span className="min-w-0 truncate">{songLabel(next[1])}</span>
+              </div>
+            )}
           </div>
         )}
       </div>

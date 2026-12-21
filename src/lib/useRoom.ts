@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import type { Reaction } from '../../shared/reactions';
 import type { RoomState } from '../../shared/types';
 import { getClientId } from './identity';
 
@@ -7,11 +8,13 @@ export type Status = 'connecting' | 'online' | 'offline' | 'error';
 export type Ack = { ok: boolean; error?: string };
 
 /** Se une a una sala por socket.io y mantiene el estado en vivo. Reenvía el join al reconectar. */
-export function useRoom(code: string, role: 'tv' | 'remote', name = '', enabled = true) {
+export function useRoom(code: string, role: 'tv' | 'remote', name = '', enabled = true, onReaction?: (r: Reaction) => void) {
   const [state, setState] = useState<RoomState | null>(null);
   const [status, setStatus] = useState<Status>('connecting');
   const [error, setError] = useState('');
   const socketRef = useRef<Socket | null>(null);
+  const reactionRef = useRef(onReaction);
+  reactionRef.current = onReaction;
 
   useEffect(() => {
     if (!enabled) return;
@@ -32,6 +35,7 @@ export function useRoom(code: string, role: 'tv' | 'remote', name = '', enabled 
     socket.on('connect', join);
     socket.on('disconnect', () => setStatus('offline'));
     socket.on('state', (s: RoomState) => setState(s));
+    socket.on('reaction', (r: Reaction) => reactionRef.current?.(r));
     return () => {
       socket.disconnect();
       socketRef.current = null;
@@ -48,5 +52,10 @@ export function useRoom(code: string, role: 'tv' | 'remote', name = '', enabled 
     [],
   );
 
-  return { state, status, error, emit };
+  /** Envía un evento sin esperar respuesta (por ejemplo, un emoticón). */
+  const fire = useCallback((event: string, payload: unknown = {}) => {
+    socketRef.current?.emit(event, payload);
+  }, []);
+
+  return { state, status, error, emit, fire };
 }

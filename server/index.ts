@@ -4,11 +4,14 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
+import { isReaction } from '../shared/reactions';
 import { parseYouTubeId } from '../shared/youtube';
 import { detectLocalIp } from './net';
+import { loadCatalog, searchCatalog } from './catalog';
 import { catalogById, catalogLabel } from '../shared/catalog';
 import { resolveCatalogVideo } from './catalogVideo';
 import { searchVideos, suggest } from './search';
+import { RateLimiter } from './rateLimit';
 import { RoomStore } from './store';
 
 const PORT = Number(process.env.PORT) || 3001;
@@ -25,17 +28,29 @@ function connectedIn(code: string): number {
 }
 
 const localIp = detectLocalIp();
+const reactionLimiter = new RateLimiter(150);
 
 app.get('/api/info', (_req, res) => res.json({ ip: localIp }));
 app.post('/api/rooms', (_req, res) => res.json({ code: store.create() }));
 app.get('/api/search', async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 100);
+  if (req.query.local === '1') {
+    const genre = String(req.query.genre ?? '') || undefined;
+    return res.json({ results: searchCatalog(loadCatalog(), { q, genre, random: req.query.random === '1' }) });
+  }
   if (!q) return res.json({ results: [] });
   try {
     res.json({ results: await searchVideos(q, 20, req.query.random === '1') });
   } catch {
     res.status(502).json({ error: 'No se pudo buscar en YouTube' });
   }
+});
+/** Catálogo local: ?genre=rock&q=soda (ambos opcionales). */
+app.get('/api/catalog', (req, res) => {
+  const genre = String(req.query.genre ?? '') || undefined;
+  const q = String(req.query.q ?? '').trim().slice(0, 100);
+  const songs = loadCatalog();
+  res.json({ genres: [...new Set(songs.map((s) => s.genre))], results: searchCatalog(songs, { q, genre, limit: 500 }) });
 });
 app.get('/api/suggest', async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 100);
@@ -125,7 +140,7 @@ io.on('connection', (socket: Socket) => {
       videoId = parseYouTubeId(str(p?.input));
       if (!videoId) return ack({ ok: false, error: 'No es un link de YouTube válido' });
     }
-    const r = store.addSong(
+    const r = await store.addSong(
       code,
       { videoId, singer: str(p?.singer, 60) || name || 'TV', addedBy: name || 'TV', addedById: clientId },
       title,
@@ -164,7 +179,16 @@ io.on('connection', (socket: Socket) => {
     ack(r.ok ? { ok: true } : r);
   });
 
-  socket.on('disconnect', leave);
+  // Emoticones: no se guardan, se reenvían a toda la sala (la TV los dibuja). Máx. ~6 por segundo por celular.
+  socket.on('reaction', (p: Record<string, unknown>) => {
+    if (!session || !isReaction(p?.emoji) || !reactionLimiter.allow(socket.id)) return;
+    io.to(session.code).emit('reaction', { emoji: p.emoji, name: session.name || 'TV' });
+  });
+
+  socket.on('disconnect', () => {
+    reactionLimiter.forget(socket.id);
+    leave();
+  });
 });
 
 server.listen(PORT, HOST, () => {

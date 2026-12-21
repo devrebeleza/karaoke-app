@@ -130,6 +130,14 @@ describe('salteo por error', () => {
     expect(room.current).toMatchObject({ videoId: 'c' });
   });
 
+  it('un error de un tema en cola lo quita sin tocar el actual', () => {
+    const room = add(add(add(createRoom('1234'), 'a'), 'b'), 'c');
+    const after = reportError(room, room.queue[0].id, 150);
+    expect(after.current?.videoId).toBe('a');
+    expect(ids(after)).toEqual(['c']);
+    expect(after.notice?.text).toContain('Se quitó de la cola');
+  });
+
   it('ignora un error de un tema que ya no es el actual', () => {
     const room = add(add(createRoom('1234'), 'a'), 'b');
     expect(reportError(room, 999, 101)).toBe(room);

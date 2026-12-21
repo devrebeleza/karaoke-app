@@ -63,8 +63,19 @@ export function endSong(room: Room, songId: number): Room {
   return room.current?.id === songId ? advance(room) : room;
 }
 
-/** El reproductor no pudo reproducir el video: avisa y salta al siguiente. */
+/**
+ * El reproductor no pudo reproducir el video: avisa y salta al siguiente.
+ * Si el tema que falló todavía está en la cola (lo detectó la precarga de la TV), solo se quita de ahí.
+ */
 export function reportError(room: Room, songId: number, code: number | string): Room {
+  const queued = room.queue.find((s) => s.id === songId);
+  if (queued) {
+    const notice: Notice = {
+      id: room.seq + 1,
+      text: `«${songLabel(queued)}» no se puede reproducir (error ${code}). Se quitó de la cola.`,
+    };
+    return { ...room, queue: room.queue.filter((s) => s.id !== songId), seq: notice.id, notice };
+  }
   if (room.current?.id !== songId) return room;
   const failed = room.current;
   const next = advance(room);
