@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "catalog": "tsx scripts/build-catalog.ts"
   },
   "dependencies": {
     "express": "^5.3.0",

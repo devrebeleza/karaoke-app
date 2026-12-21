@@ -39,3 +39,7 @@ Si el celular no conecta, suele ser el firewall de Windows: permití Node.js en 
 - `src/` — frontend (Inicio, TV, Remoto)
 
 Fuera de alcance por ahora: búsqueda con la API de YouTube, reacciones, PWA, base de datos, cuentas.
+
+## Catálogo de links para karaoke
+
+`data/catalog.json` tiene ~130 temas populares en Argentina (rock nacional, cumbia, pop, folklore, baladas e internacionales) con el link de YouTube de una versión karaoke de cada uno (`artist`, `title`, `genre`, `videoId`, `url`, `channel`, `views`). Se regenera con `npm run catalog` (tarda ~10 min; la lista de temas está en `scripts/songs.ts`). Es scraping sin API key, y los links pueden caer con el tiempo: conviene regenerarlo de vez en cuando.
