@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { remoteUrl as buildRemoteUrl } from '../../shared/remoteUrl';
 import { songLabel } from '../../shared/types';
 import FloatingReactions, { type Floating } from '../components/FloatingReactions';
+import QueuePrecheck from '../components/QueuePrecheck';
 import RoomPanel from '../components/RoomPanel';
 import YouTubePlayer from '../components/YouTubePlayer';
 import { getClientId, getName } from '../lib/identity';
@@ -61,6 +62,7 @@ export default function Tv() {
       />
 
       <FloatingReactions items={floating} onDone={(id) => setFloating((prev) => prev.filter((f) => f.id !== id))} />
+      <QueuePrecheck songs={state?.queue ?? []} onUnplayable={(songId, errCode) => emit('song:error', { songId, code: errCode })} />
 
       {!current && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-gradient-to-b from-[#1a0b33] to-[#0b0614] text-center">

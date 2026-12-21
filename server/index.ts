@@ -128,7 +128,7 @@ io.on('connection', (socket: Socket) => {
       videoId = parseYouTubeId(str(p?.input));
       if (!videoId) return ack({ ok: false, error: 'No es un link de YouTube válido' });
     }
-    const r = store.addSong(
+    const r = await store.addSong(
       code,
       { videoId, singer: str(p?.singer, 60) || name || 'TV', addedBy: name || 'TV', addedById: clientId },
       title,

@@ -5,6 +5,8 @@ export interface YTPlayer {
   loadVideoById(id: string | { videoId: string; startSeconds?: number; endSeconds?: number }): void;
   playVideo(): void;
   unMute(): void;
+  mute(): void;
+  cueVideoById(id: string): void;
   stopVideo(): void;
   getPlayerState(): number;
   destroy(): void;
