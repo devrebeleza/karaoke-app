@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import RoomPanel, { button, field } from '../components/RoomPanel';
+import ReactionBar from '../components/ReactionBar';
+import RoomPanel from '../components/RoomPanel';
+import { button, field } from '../components/ui';
 import { getClientId, getName, setName } from '../lib/identity';
 import { useRoom } from '../lib/useRoom';
 
@@ -38,7 +40,7 @@ function NamePrompt({ onSave }: { onSave(name: string): void }) {
 }
 
 function RemoteRoom({ code, name }: { code: string; name: string }) {
-  const { state, status, error, emit } = useRoom(code, 'remote', name);
+  const { state, status, error, emit, fire } = useRoom(code, 'remote', name);
   const clientId = getClientId();
 
   if (status === 'error') {
@@ -66,8 +68,9 @@ function RemoteRoom({ code, name }: { code: string; name: string }) {
       </header>
 
       <div className="min-h-0 flex-1">
-        <RoomPanel state={state} name={name} clientId={clientId} emit={emit} />
+        <RoomPanel state={state} self={name} clientId={clientId} emit={emit} />
       </div>
+      <ReactionBar disabled={status !== 'online'} onSend={(emoji) => fire('reaction', { emoji })} />
     </div>
   );
 }
