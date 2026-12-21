@@ -94,11 +94,11 @@ io.on('connection', (socket: Socket) => {
     store.broadcast(code);
   });
 
-  socket.on('song:add', (p: Record<string, unknown>, ack: Ack = noop) => {
+  socket.on('song:add', async (p: Record<string, unknown>, ack: Ack = noop) => {
     if (!session) return ack({ ok: false, error: 'No estás en una sala' });
     const videoId = parseYouTubeId(str(p?.input));
     if (!videoId) return ack({ ok: false, error: 'No es un link de YouTube válido' });
-    const r = store.addSong(session.code, {
+    const r = await store.addSong(session.code, {
       videoId,
       singer: str(p?.singer, 30) || session.name || 'TV',
       addedBy: session.name || 'TV',

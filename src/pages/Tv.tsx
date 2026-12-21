@@ -2,6 +2,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { songLabel } from '../../shared/types';
+import QueuePrecheck from '../components/QueuePrecheck';
 import RoomPanel from '../components/RoomPanel';
 import YouTubePlayer from '../components/YouTubePlayer';
 import { getClientId, getName } from '../lib/identity';
@@ -49,6 +50,8 @@ export default function Tv() {
         onEnded={(songId) => emit('song:ended', { songId })}
         onError={(songId, errCode) => emit('song:error', { songId, code: errCode })}
       />
+
+      <QueuePrecheck songs={state?.queue ?? []} onUnplayable={(songId, errCode) => emit('song:error', { songId, code: errCode })} />
 
       {!current && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-gradient-to-b from-[#1a0b33] to-[#0b0614] text-center">

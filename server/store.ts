@@ -15,15 +15,32 @@ import {
   type Room,
 } from './room';
 
-async function fetchTitle(videoId: string): Promise<string | null> {
+/**
+ * Resultado de revisar un video antes de encolarlo.
+ * - `ok`: existe y se puede insertar (con su título).
+ * - `unavailable`: seguro no se va a poder reproducir (borrado, privado o con inserción desactivada).
+ * - `unknown`: no se pudo verificar (red caída, límite de YouTube): se deja pasar.
+ */
+export type VideoCheck = { status: 'ok'; title: string | null } | { status: 'unavailable'; reason: string } | { status: 'unknown' };
+
+/**
+ * oEmbed responde 200 si el video existe y es insertable, 404 si no existe o es privado,
+ * 401 si el dueño desactivó la inserción y 400 si el id es inválido. No cubre restricciones
+ * por país o edad: esas las detecta el reproductor de la TV al reproducir.
+ */
+export async function checkVideo(videoId: string): Promise<VideoCheck> {
   try {
     const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { title?: unknown };
-    return typeof data.title === 'string' ? data.title : null;
+    if (res.ok) {
+      const data = (await res.json()) as { title?: unknown };
+      return { status: 'ok', title: typeof data.title === 'string' ? data.title : null };
+    }
+    if (res.status === 401) return { status: 'unavailable', reason: 'El dueño del video no permite reproducirlo fuera de YouTube' };
+    if (res.status === 404 || res.status === 400) return { status: 'unavailable', reason: 'El video no existe, es privado o fue eliminado' };
+    return { status: 'unknown' };
   } catch {
-    return null;
+    return { status: 'unknown' };
   }
 }
 
@@ -34,7 +51,7 @@ export class RoomStore {
   constructor(
     private emit: (code: string, state: RoomState) => void,
     private connected: (code: string) => number,
-    private lookupTitle: (videoId: string) => Promise<string | null> = fetchTitle,
+    private check: (videoId: string) => Promise<VideoCheck> = checkVideo,
   ) {}
 
   has(code: string): boolean {
@@ -67,17 +84,19 @@ export class RoomStore {
     return r;
   }
 
-  addSong(code: string, input: NewSong): Result<object> {
+  /** Verifica el video antes de encolarlo: si seguro no se puede reproducir, se rechaza con el motivo. */
+  async addSong(code: string, input: NewSong): Promise<Result<object>> {
+    if (!this.rooms.has(code)) return { ok: false, error: 'No existe esa sala' };
+    const check = await this.check(input.videoId);
+    if (check.status === 'unavailable') return { ok: false, error: `No se puede agregar: ${check.reason}` };
+
+    // La sala pudo cambiar durante la espera: se vuelve a leer.
     const room = this.rooms.get(code);
     if (!room) return { ok: false, error: 'No existe esa sala' };
     const r = addSong(room, input);
     if (!r.ok) return r;
-    this.set(code, r.room);
-    const { id, videoId } = r.song;
-    void this.lookupTitle(videoId).then((title) => {
-      const current = this.rooms.get(code);
-      if (title && current) this.set(code, setTitle(current, id, title));
-    });
+    const withTitle = check.status === 'ok' && check.title ? setTitle(r.room, r.song.id, check.title) : r.room;
+    this.set(code, withTitle);
     return { ok: true };
   }
 

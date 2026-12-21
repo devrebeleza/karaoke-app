@@ -31,6 +31,11 @@ Si el celular no conecta, suele ser el firewall de Windows: permití Node.js en 
 - **Remoto** (`/remote/<código>`): pestañas **Agregar** (link o id de YouTube), **En cola** (en vivo, con quién pidió y quién canta; «Saltar» solo para quien pidió el tema que suena) y **Cantantes**.
 - **Cantantes y sorteo**: anotá cantantes (aunque no tengan celular) y tocá **🎲 Sortear**. Se sortea el orden de los cantantes y la cola se reordena por turnos: un tema de cada uno, en el orden sorteado, y vuelta a empezar. El tema que suena no se toca. Al agregar un tema podés elegir quién canta.
 
+## Videos que no se pueden reproducir
+
+1. **Al agregar (servidor):** `checkVideo` consulta oEmbed de YouTube. Si el video no existe, es privado/eliminado (404/400) o tiene la inserción desactivada (401), se rechaza al instante con el motivo y no entra a la cola. Si no se puede verificar (red, límite de YouTube) se deja pasar.
+2. **Al reproducir (TV):** lo que oEmbed no ve (restricción por país o edad) sigue cayendo en el aviso + salto automático.
+
 ## Estructura
 
 - `server/room.ts` — lógica pura de la sala (agregar, avanzar, saltar, error, cantantes, sorteo) + `room.test.ts`
