@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { CATALOG, catalogGenres, type CatalogSong } from '../../shared/catalog';
 import { useSessionState } from '../lib/useSessionState';
 import PreviewPlayer from './PreviewPlayer';
-import SingerSelect, { resolveSinger, singerOptions } from './SingerSelect';
+import { defaultSinger, resolveSinger, singerOptions } from '../../shared/singers';
+import SingerSelect from './SingerSelect';
 import { button, field, type Emit } from './ui';
 
 const PREVIEW_SECONDS = 15;
@@ -16,7 +17,7 @@ interface Preview {
 }
 
 /** Lista pre-armada de canciones populares con letra (solistas y dúos). */
-export default function CatalogTab({ self, singers, emit }: { self: string | null; singers: string[]; emit: Emit }) {
+export default function CatalogTab({ self, singers, pending, emit }: { self: string | null; singers: string[]; pending: string[]; emit: Emit }) {
   const [duet, setDuet] = useSessionState('karaoke:catalog:duet', false);
   const [genre, setGenre] = useSessionState('karaoke:catalog:genre', '');
   const [filter, setFilter] = useSessionState('karaoke:catalog:filter', '');
@@ -34,7 +35,7 @@ export default function CatalogTab({ self, singers, emit }: { self: string | nul
     (s) => s.duet === duet && (!genre || s.genre === genre) && (!q || `${s.title} ${s.artist}`.toLowerCase().includes(q)),
   );
 
-  const who = resolveSinger(people, singer);
+  const who = resolveSinger(people, singer, defaultSinger(people, self, pending));
   const singerLabel = duet && partner.trim() ? `${who} y ${partner.trim()}` : who;
 
   async function add(song: CatalogSong) {
@@ -46,6 +47,7 @@ export default function CatalogTab({ self, singers, emit }: { self: string | nul
     setBusy(null);
     if (r.ok) {
       setAddedIds((prev) => [...new Set([...prev, song.id])]);
+      if (!self) setSinger('');
       setMsg(`✓ «${song.title}» agregada a la cola`);
     } else setMsg(r.error ?? 'No se pudo agregar');
   }
@@ -83,7 +85,7 @@ export default function CatalogTab({ self, singers, emit }: { self: string | nul
         ))}
       </div>
 
-      <SingerSelect self={self} singers={singers} value={singer} onChange={setSinger} />
+      <SingerSelect self={self} singers={singers} pending={pending} value={singer} onChange={setSinger} />
       {duet && (
         <div className="flex items-center gap-2">
           <label className="text-sm text-violet-200/70">Con</label>
