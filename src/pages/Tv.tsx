@@ -1,19 +1,29 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { remoteUrl as buildRemoteUrl } from '../../shared/remoteUrl';
 import { songLabel } from '../../shared/types';
+import FloatingReactions, { type Floating } from '../components/FloatingReactions';
 import QueuePrecheck from '../components/QueuePrecheck';
 import RoomPanel from '../components/RoomPanel';
 import YouTubePlayer from '../components/YouTubePlayer';
 import { getClientId, getName } from '../lib/identity';
+import { useSessionState } from '../lib/useSessionState';
 import { useLocalIp } from '../lib/useInfo';
 import { useRoom } from '../lib/useRoom';
 
 export default function Tv() {
   const { code = '' } = useParams();
-  const name = getName() || 'TV';
-  const { state, status, error, emit } = useRoom(code, 'tv', name);
+  const savedName = getName();
+  const name = savedName || 'TV';
+  const [floating, setFloating] = useState<Floating[]>([]);
+  const seq = useRef(0);
+  const { state, status, error, emit } = useRoom(code, 'tv', name, true, (r) =>
+    // Máximo 40 a la vez, para que una ráfaga no sature la pantalla.
+    setFloating((prev) => [...prev.slice(-39), { ...r, id: ++seq.current, left: 5 + Math.random() * 85 }]),
+  );
   const [panelOpen, setPanelOpen] = useState(false);
+  const [showQr, setShowQr] = useSessionState('karaoke:tv:qr', true);
   const ip = useLocalIp();
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const noticeId = state?.notice?.id;
@@ -40,7 +50,7 @@ export default function Tv() {
 
   const current = state?.current ?? null;
   const next = state?.queue.slice(0, 2) ?? [];
-  const remoteUrl = `http://${ip ?? location.hostname}:${location.port || 80}/remote/${code}`;
+  const remoteUrl = buildRemoteUrl(code, location, ip);
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
@@ -51,6 +61,7 @@ export default function Tv() {
         onError={(songId, errCode) => emit('song:error', { songId, code: errCode })}
       />
 
+      <FloatingReactions items={floating} onDone={(id) => setFloating((prev) => prev.filter((f) => f.id !== id))} />
       <QueuePrecheck songs={state?.queue ?? []} onUnplayable={(songId, errCode) => emit('song:error', { songId, code: errCode })} />
 
       {!current && (
@@ -96,7 +107,7 @@ export default function Tv() {
 
       {panelOpen && (
         <aside className="absolute bottom-0 right-0 top-20 z-20 w-full max-w-md rounded-tl-2xl border-l border-violet-500/30 bg-[#0b0614]/95 pt-3 shadow-2xl backdrop-blur">
-          <RoomPanel state={state} name={name} clientId={getClientId()} emit={emit} />
+          <RoomPanel state={state} self={savedName || null} clientId={getClientId()} emit={emit} />
         </aside>
       )}
 
@@ -106,30 +117,50 @@ export default function Tv() {
         </div>
       )}
 
-      <div className="absolute bottom-28 right-4 rounded-2xl bg-white p-3 shadow-xl">
-        <QRCodeSVG value={remoteUrl} size={140} />
-        <div className="mt-1 text-center text-xs font-semibold text-black">Escaneá para pedir</div>
-      </div>
+      {showQr ? (
+        <div className="absolute bottom-40 right-4 z-10 rounded-2xl bg-white p-3 shadow-xl">
+          <QRCodeSVG value={remoteUrl} size={140} />
+          <div className="mt-1 text-center text-xs font-semibold text-black">Escaneá para pedir</div>
+          <button
+            onClick={() => setShowQr(false)}
+            className="mt-2 w-full rounded-lg bg-black/80 px-2 py-1 text-xs font-semibold text-white hover:bg-violet-600"
+          >
+            Ocultar QR
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setShowQr(true)}
+          className="absolute bottom-40 right-4 z-10 rounded-xl bg-black/60 px-4 py-2 text-sm font-semibold text-violet-100 backdrop-blur hover:bg-violet-600"
+        >
+          ▣ Mostrar QR
+        </button>
+      )}
 
-      <div className="absolute inset-x-0 bottom-0 flex items-center gap-8 bg-gradient-to-t from-black via-black/85 to-transparent px-6 pb-4 pt-10">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-8 bg-gradient-to-t from-black via-black/85 to-transparent px-6 pb-4 pt-10">
         <div className="min-w-0 flex-1">
           {current ? (
             <>
-              <div className="truncate text-2xl font-bold text-white">🎵 {songLabel(current)}</div>
-              <div className="text-lg text-violet-300">Canta: {current.singer}</div>
+              <div className="truncate text-lg font-bold text-white">🎵 {songLabel(current)}</div>
+              <div className="text-sm text-violet-300">Canta: {current.singer}</div>
             </>
           ) : (
-            <div className="text-2xl text-violet-200/70">Esperando la primera canción…</div>
+            <div className="text-lg text-violet-200/70">Esperando la primera canción…</div>
           )}
         </div>
         {next.length > 0 && (
-          <div className="hidden min-w-0 max-w-[45%] flex-1 text-right md:block">
-            <div className="text-xs uppercase tracking-widest text-violet-300/70">Próximos</div>
-            {next.map((s, i) => (
-              <div key={s.id} className="truncate text-lg text-violet-100">
-                {i + 1}. {songLabel(s)} · <span className="text-violet-300">{s.singer}</span>
+          <div className="min-w-0 max-w-[45%] flex-1 text-right">
+            <div className="text-xs uppercase tracking-widest text-violet-300/70">Siguiente canta</div>
+            <div className="truncate text-xl font-bold text-violet-200">🎤 {next[0].singer}</div>
+            <div className="truncate text-sm text-violet-100/80">{songLabel(next[0])}</div>
+            {next[1] && (
+              /* El cantante va primero y no se recorta: si el título es largo, el que se corta es el título. */
+              <div className="mt-1 flex justify-end gap-2 text-xs text-violet-100/60">
+                <span className="flex-none">Luego:</span>
+                <span className="flex-none font-semibold text-violet-300">{next[1].singer}</span>
+                <span className="min-w-0 truncate">{songLabel(next[1])}</span>
               </div>
-            ))}
+            )}
           </div>
         )}
       </div>

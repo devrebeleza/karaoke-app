@@ -4,9 +4,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
+import { isReaction } from '../shared/reactions';
 import { parseYouTubeId } from '../shared/youtube';
 import { detectLocalIp } from './net';
+import { catalogById, catalogLabel } from '../shared/catalog';
+import { resolveCatalogVideo } from './catalogVideo';
 import { searchVideos, suggest } from './search';
+import { RateLimiter } from './rateLimit';
 import { RoomStore } from './store';
 
 const PORT = Number(process.env.PORT) || 3001;
@@ -23,6 +27,7 @@ function connectedIn(code: string): number {
 }
 
 const localIp = detectLocalIp();
+const reactionLimiter = new RateLimiter(150);
 
 app.get('/api/info', (_req, res) => res.json({ ip: localIp }));
 app.post('/api/rooms', (_req, res) => res.json({ code: store.create() }));
@@ -42,6 +47,16 @@ app.get('/api/suggest', async (req, res) => {
     res.json({ suggestions: await suggest(q) });
   } catch {
     res.json({ suggestions: [] });
+  }
+});
+app.get('/api/catalog/:id/video', async (req, res) => {
+  const song = catalogById(req.params.id);
+  if (!song) return res.status(404).json({ error: 'No existe esa canción' });
+  try {
+    const video = await resolveCatalogVideo(song);
+    return video ? res.json(video) : res.status(404).json({ error: 'No se encontró un video con letra' });
+  } catch {
+    return res.status(502).json({ error: 'No se pudo buscar en YouTube' });
   }
 });
 app.get('/api/rooms/:code', (req, res) => res.json({ exists: store.has(req.params.code) }));
@@ -96,14 +111,28 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('song:add', async (p: Record<string, unknown>, ack: Ack = noop) => {
     if (!session) return ack({ ok: false, error: 'No estás en una sala' });
-    const videoId = parseYouTubeId(str(p?.input));
-    if (!videoId) return ack({ ok: false, error: 'No es un link de YouTube válido' });
-    const r = await store.addSong(session.code, {
-      videoId,
-      singer: str(p?.singer, 30) || session.name || 'TV',
-      addedBy: session.name || 'TV',
-      addedById: session.clientId,
-    });
+    const { code, clientId, name } = session;
+    let videoId: string | null;
+    let title: string | undefined;
+    if (typeof p?.catalogId === 'string') {
+      const song = catalogById(p.catalogId);
+      if (!song) return ack({ ok: false, error: 'No existe esa canción' });
+      try {
+        videoId = (await resolveCatalogVideo(song))?.videoId ?? null;
+      } catch {
+        return ack({ ok: false, error: 'No se pudo buscar en YouTube' });
+      }
+      if (!videoId) return ack({ ok: false, error: 'No se encontró un video con letra' });
+      title = catalogLabel(song);
+    } else {
+      videoId = parseYouTubeId(str(p?.input));
+      if (!videoId) return ack({ ok: false, error: 'No es un link de YouTube válido' });
+    }
+    const r = await store.addSong(
+      code,
+      { videoId, singer: str(p?.singer, 60) || name || 'TV', addedBy: name || 'TV', addedById: clientId },
+      title,
+    );
     ack(r.ok ? { ok: true } : r);
   });
 
@@ -138,7 +167,16 @@ io.on('connection', (socket: Socket) => {
     ack(r.ok ? { ok: true } : r);
   });
 
-  socket.on('disconnect', leave);
+  // Emoticones: no se guardan, se reenvían a toda la sala (la TV los dibuja). Máx. ~6 por segundo por celular.
+  socket.on('reaction', (p: Record<string, unknown>) => {
+    if (!session || !isReaction(p?.emoji) || !reactionLimiter.allow(socket.id)) return;
+    io.to(session.code).emit('reaction', { emoji: p.emoji, name: session.name || 'TV' });
+  });
+
+  socket.on('disconnect', () => {
+    reactionLimiter.forget(socket.id);
+    leave();
+  });
 });
 
 server.listen(PORT, HOST, () => {

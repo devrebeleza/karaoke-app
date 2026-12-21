@@ -1,0 +1,12 @@
+# Render Blueprint: un solo Web Service (Express + socket.io + frontend compilado).
+services:
+  - type: web
+    name: karaoke-app
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/info
+    envVars:
+      - key: NODE_VERSION
+        value: 22

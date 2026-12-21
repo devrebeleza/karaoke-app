@@ -84,8 +84,8 @@ export class RoomStore {
     return r;
   }
 
-  /** Verifica el video antes de encolarlo: si seguro no se puede reproducir, se rechaza con el motivo. */
-  async addSong(code: string, input: NewSong): Promise<Result<object>> {
+  /** Verifica el video antes de encolarlo: si seguro no se puede reproducir, se rechaza con el motivo. `title` (catálogo) tiene prioridad sobre el de oEmbed. */
+  async addSong(code: string, input: NewSong, title?: string): Promise<Result<object>> {
     if (!this.rooms.has(code)) return { ok: false, error: 'No existe esa sala' };
     const check = await this.check(input.videoId);
     if (check.status === 'unavailable') return { ok: false, error: `No se puede agregar: ${check.reason}` };
@@ -95,8 +95,8 @@ export class RoomStore {
     if (!room) return { ok: false, error: 'No existe esa sala' };
     const r = addSong(room, input);
     if (!r.ok) return r;
-    const withTitle = check.status === 'ok' && check.title ? setTitle(r.room, r.song.id, check.title) : r.room;
-    this.set(code, withTitle);
+    const finalTitle = title ?? (check.status === 'ok' ? check.title : null);
+    this.set(code, finalTitle ? setTitle(r.room, r.song.id, finalTitle) : r.room);
     return { ok: true };
   }
 

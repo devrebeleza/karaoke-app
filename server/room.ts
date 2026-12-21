@@ -17,6 +17,8 @@ export type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 export const MAX_QUEUE = 100;
 export const MAX_SINGERS = 30;
 export const MAX_NAME = 30;
+/** «Ana y Beto» en un dúo. */
+export const MAX_SINGER = 62;
 
 export function createRoom(code: string): Room {
   return { code, current: null, queue: [], singers: [], notice: null, seq: 0 };
@@ -31,7 +33,7 @@ export interface NewSong {
 
 /** Agrega un tema. Si no suena nada, empieza a sonar enseguida. */
 export function addSong(room: Room, input: NewSong): Result<{ room: Room; song: Song }> {
-  const singer = input.singer.trim().slice(0, MAX_NAME);
+  const singer = input.singer.trim().slice(0, MAX_SINGER);
   const addedBy = input.addedBy.trim().slice(0, MAX_NAME);
   if (!singer || !addedBy) return { ok: false, error: 'Falta el nombre' };
   if (room.queue.length >= MAX_QUEUE) return { ok: false, error: 'La cola está llena' };

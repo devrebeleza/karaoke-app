@@ -36,6 +36,10 @@ Si el celular no conecta, suele ser el firewall de Windows: permití Node.js en 
 1. **Al agregar (servidor):** `checkVideo` consulta oEmbed de YouTube. Si el video no existe, es privado/eliminado (404/400) o tiene la inserción desactivada (401), se rechaza al instante con el motivo y no entra a la cola. Si no se puede verificar (red, límite de YouTube) se deja pasar.
 2. **Al reproducir (TV):** lo que oEmbed no ve (restricción por país o edad) sigue cayendo en el aviso + salto automático.
 
+## Publicarla en Render (gratis)
+
+Vercel/Netlify no sirven: necesitan un servidor siempre encendido por los sockets y las salas en memoria. En [Render](https://render.com): *New → Blueprint*, elegí este repo y se usa `render.yaml` (Web Service gratuito, `npm run build` + `npm start`). La URL queda `https://<nombre-del-servicio>.onrender.com`; el QR de la TV usa esa URL sola. Limitaciones del plan gratis: se duerme tras ~15 min sin tráfico (la primera visita tarda ~1 min) y al dormirse se pierden las salas.
+
 ## Estructura
 
 - `server/room.ts` — lógica pura de la sala (agregar, avanzar, saltar, error, cantantes, sorteo) + `room.test.ts`
