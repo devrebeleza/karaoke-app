@@ -51,7 +51,7 @@ export class RoomStore {
   constructor(
     private emit: (code: string, state: RoomState) => void,
     private connected: (code: string) => number,
-    private check: (videoId: string) => Promise<VideoCheck> = checkVideo,
+    private check: (videoId: string, code: string) => Promise<VideoCheck> = checkVideo,
   ) {}
 
   has(code: string): boolean {
@@ -87,7 +87,7 @@ export class RoomStore {
   /** Verifica el video antes de encolarlo: si seguro no se puede reproducir, se rechaza con el motivo. `title` (catálogo) tiene prioridad sobre el de oEmbed. */
   async addSong(code: string, input: NewSong, title?: string): Promise<Result<object>> {
     if (!this.rooms.has(code)) return { ok: false, error: 'No existe esa sala' };
-    const check = await this.check(input.videoId);
+    const check = await this.check(input.videoId, code);
     if (check.status === 'unavailable') return { ok: false, error: `No se puede agregar: ${check.reason}` };
 
     // La sala pudo cambiar durante la espera: se vuelve a leer.

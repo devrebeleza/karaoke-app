@@ -25,3 +25,14 @@ export function parseYouTubeId(input: string): string | null {
 
   return candidate && ID_RE.test(candidate) ? candidate : null;
 }
+
+/** Respuesta de la TV al probar un video: `error` es el código de YouTube, o null si se puede reproducir. */
+export interface ProbeResult {
+  error: number | null;
+}
+
+/**
+ * Errores que son propios del video (id inválido, borrado o privado, inserción o país bloqueados).
+ * El resto (p. ej. 5, del reproductor) puede ser pasajero: no alcanza para rechazar un tema.
+ */
+export const isUnplayableError = (code: number): boolean => [2, 100, 101, 150].includes(code);

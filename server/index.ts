@@ -12,7 +12,8 @@ import { catalogById, catalogLabel } from '../shared/catalog';
 import { resolveCatalogVideo } from './catalogVideo';
 import { searchVideos, suggest } from './search';
 import { RateLimiter } from './rateLimit';
-import { RoomStore } from './store';
+import { checkVideo, RoomStore } from './store';
+import { checkWithTv } from './tvCheck';
 
 const PORT = Number(process.env.PORT) || 3001;
 const HOST = '0.0.0.0';
@@ -21,10 +22,22 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
-const store = new RoomStore((code, state) => io.to(code).emit('state', state), (code) => connectedIn(code));
+const store = new RoomStore(
+  (code, state) => io.to(code).emit('state', state),
+  (code) => connectedIn(code),
+  (videoId, code) => checkWithTv(checkVideo(videoId), tvIn(code), videoId),
+);
 
 function connectedIn(code: string): number {
   return io.sockets.adapter.rooms.get(code)?.size ?? 0;
+}
+
+/** La TV de la sala (la última que entró), si hay alguna conectada. */
+function tvIn(code: string): Socket | undefined {
+  return [...(io.sockets.adapter.rooms.get(code) ?? [])]
+    .map((id) => io.sockets.sockets.get(id))
+    .filter((s) => s?.data.role === 'tv')
+    .at(-1);
 }
 
 const localIp = detectLocalIp();
@@ -116,6 +129,7 @@ io.on('connection', (socket: Socket) => {
     }
     leave();
     session = { code, role, clientId: str(p?.clientId, 64) || socket.id, name: str(p?.name, 30).trim() };
+    socket.data.role = role;
     socket.join(code);
     ack({ ok: true });
     store.broadcast(code);
