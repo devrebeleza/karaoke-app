@@ -2,6 +2,7 @@ import type { RoomState } from '../shared/types';
 import {
   addSinger,
   addSong,
+  assignSong,
   createRoom,
   drawSingers,
   endSong,
@@ -109,6 +110,11 @@ export class RoomStore {
   removeSong(code: string, songId: number, actor: Actor): Result<object> {
     const room = this.rooms.get(code);
     return room ? this.apply(code, removeSong(room, songId, actor)) : { ok: false, error: 'No existe esa sala' };
+  }
+
+  assignSong(code: string, songId: number, singer: string, actor: Actor): Result<object> {
+    const room = this.rooms.get(code);
+    return room ? this.apply(code, assignSong(room, songId, singer, actor)) : { ok: false, error: 'No existe esa sala' };
   }
 
   ended(code: string, songId: number): void {

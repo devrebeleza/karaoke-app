@@ -12,7 +12,7 @@ import {
   shuffle,
   skipCurrent,
   type Room,
-  removeSong,
+  assignSong, removeSong,
 } from './room';
 
 function add(room: Room, videoId: string, who = 'Ana', singer = who, id = `id-${who}`): Room {
@@ -283,5 +283,30 @@ describe('la cola alterna cantantes', () => {
 
   it('con un solo cantante respeta el orden de pedido', () => {
     expect(fill(['Renzo', 'Renzo', 'renzo']).queue.map((s) => s.id)).toEqual([2, 3]);
+  });
+});
+
+describe('assignSong', () => {
+  // Suena el tema 1 (de Ana); en cola, el 2 (de Beto).
+  const room = ['Ana', 'Beto'].reduce((acc, singer) => {
+    const r = addSong(acc, { videoId: 'dQw4w9WgXcQ', singer, addedBy: singer, addedById: singer });
+    if (!r.ok) throw new Error(r.error);
+    return r.room;
+  }, createRoom('1234'));
+
+  it('cambia quién canta y actualiza los turnos', () => {
+    const r = assignSong(room, 2, ' Cami ', { kind: 'tv' });
+    expect(r.ok && [r.room.queue[0].singer, r.room.turns]).toEqual(['Cami', ['Ana', 'Cami']]);
+  });
+
+  it('otro celular puede quedárselo, con sus propias mayúsculas o no', () => {
+    const r = assignSong(room, 2, 'Renzo', { kind: 'remote', id: 'r', name: 'renzo' });
+    expect(r.ok && r.room.queue[0].singer).toBe('Renzo');
+  });
+
+  it('otro celular no puede dárselo a un tercero, y no se acepta un nombre vacío ni el tema que suena', () => {
+    expect(assignSong(room, 2, 'Ana', { kind: 'remote', id: 'r', name: 'Renzo' })).toMatchObject({ ok: false });
+    expect(assignSong(room, 2, '  ', { kind: 'tv' })).toMatchObject({ ok: false });
+    expect(assignSong(room, 1, 'Cami', { kind: 'tv' })).toMatchObject({ ok: false });
   });
 });

@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { defaultSinger, resolveSinger, singerOptions } from './singers';
 
 describe('cantantes sugeridos', () => {
-  it('con nombre propio, la opción por defecto es uno mismo', () => {
-    const options = singerOptions('Ana', ['Beto', 'ana']);
-    expect(options).toEqual(['Ana', 'Beto']);
-    expect(defaultSinger(options, 'Ana', ['Ana', 'Ana'])).toBe('Ana');
+  it('en el celular también se sugiere de la lista, no uno mismo', () => {
+    expect(singerOptions('Renzo', ['Beto', 'renzo'])).toEqual(['Renzo', 'Beto']);
+    expect(defaultSinger(['Ana', 'Beto'], 'Renzo', [])).toBe('Ana');
+    expect(defaultSinger(['Ana', 'Beto'], 'Renzo', ['Ana'])).toBe('Beto');
+    expect(defaultSinger(['Ana', 'renzo'], 'Renzo', ['Ana'])).toBe('Renzo');
+  });
+
+  it('uno mismo si lo pide o si no hay nadie anotado', () => {
+    expect(defaultSinger(['Ana'], 'Renzo', [], true)).toBe('Renzo');
+    expect(defaultSinger([], 'Renzo', [])).toBe('Renzo');
   });
 
   it('desde la TV rota: primero quien no cantó, después quien hace más que no canta', () => {

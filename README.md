@@ -28,8 +28,8 @@ Si el celular no conecta, suele ser el firewall de Windows: permití Node.js en 
 ## Uso
 
 - **TV** (`/tv/<código>`): reproduce en orden con autoplay, pasa al siguiente al terminar y, si un video no permite insertarse (error 101/150 u otro), muestra un aviso y salta. Si el navegador bloquea el autoplay aparece un botón «Tocá para iniciar».
-- **Remoto** (`/remote/<código>`): pestañas **Agregar** (link o id de YouTube), **En cola** (en vivo, con quién pidió y quién canta; «Saltar» solo para quien pidió el tema que suena; «Quitar» saca de la cola los temas propios, y desde la TV cualquiera) y **Cantantes**.
-- **Cantantes y sorteo**: anotá cantantes (aunque no tengan celular) y tocá **🎲 Sortear**. Se sortea el orden de los cantantes y la cola se reordena por turnos: un tema de cada uno, en el orden sorteado, y vuelta a empezar. El tema que suena no se toca. La cola alterna sola: si alguien pide varios seguidos, quien se suma después no espera a que los cante todos. Al agregar un tema podés elegir quién canta; en la TV, con cantantes anotados, se sugiere a quien hace más que no tiene turno.
+- **Remoto** (`/remote/<código>`): pestañas **Agregar** (link o id de YouTube), **En cola** (en vivo, con quién pidió y quién canta; «Saltar» solo para quien pidió el tema que suena; «Quitar» saca de la cola los temas propios, y desde la TV cualquiera (también se puede cambiar quién canta un tema pendiente, y desde cualquier celular quedarse con uno ajeno con «Cantarla yo»)) y **Cantantes**.
+- **Cantantes y sorteo**: anotá cantantes (aunque no tengan celular) y tocá **🎲 Sortear**. Se sortea el orden de los cantantes y la cola se reordena por turnos: un tema de cada uno, en el orden sorteado, y vuelta a empezar. El tema que suena no se toca. La cola alterna sola: si alguien pide varios seguidos, quien se suma después no espera a que los cante todos. Al agregar un tema podés elegir quién canta; con cantantes anotados se sugiere (en la TV y en el celular) a quien hace más que no tiene turno; en el celular, «Asignarme las canciones a mí» las deja a tu nombre.
 
 ## Videos que no se pueden reproducir
 

@@ -162,11 +162,17 @@ io.on('connection', (socket: Socket) => {
     ack(r.ok ? { ok: true } : r);
   });
 
-  const actorOf = (s: Session) => (s.role === 'tv' ? ({ kind: 'tv' } as const) : ({ kind: 'remote', id: s.clientId } as const));
+  const actorOf = (s: Session) => (s.role === 'tv' ? ({ kind: 'tv' } as const) : ({ kind: 'remote', id: s.clientId, name: s.name } as const));
 
   socket.on('song:remove', (p: Record<string, unknown>, ack: Ack = noop) => {
     if (!session) return ack({ ok: false, error: 'No estás en una sala' });
     const r = store.removeSong(session.code, Number(p?.songId), actorOf(session));
+    ack(r.ok ? { ok: true } : r);
+  });
+
+  socket.on('song:assign', (p: Record<string, unknown>, ack: Ack = noop) => {
+    if (!session) return ack({ ok: false, error: 'No estás en una sala' });
+    const r = store.assignSong(session.code, Number(p?.songId), str(p?.singer, 60), actorOf(session));
     ack(r.ok ? { ok: true } : r);
   });
 

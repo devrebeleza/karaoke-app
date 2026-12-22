@@ -10,7 +10,7 @@ export interface Room extends Omit<RoomState, 'connected'> {
   seq: number;
 }
 
-export type Actor = { kind: 'tv' } | { kind: 'remote'; id: string };
+export type Actor = { kind: 'tv' } | { kind: 'remote'; id: string; name?: string };
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -129,6 +129,29 @@ export function removeSong(room: Room, songId: number, actor: Actor): Result<{ r
   const stillSings = [room.current, ...queue].some((s) => s?.singer.toLowerCase() === singer);
   const turns = stillSings ? room.turns : room.turns.filter((t) => t.toLowerCase() !== singer);
   return { ok: true, room: { ...room, queue, turns } };
+}
+
+/**
+ * Cambia quién canta un tema de la cola, sin moverlo de lugar. La TV y quien lo pidió pueden dárselo a
+ * cualquiera; los demás celulares solo pueden quedárselo (ponerse ellos).
+ */
+export function assignSong(room: Room, songId: number, rawSinger: string, actor: Actor): Result<{ room: Room }> {
+  const song = room.queue.find((s) => s.id === songId);
+  if (!song) return { ok: false, error: 'Ese tema ya no está en la cola' };
+  const singer = rawSinger.trim().slice(0, MAX_SINGER);
+  if (!singer) return { ok: false, error: 'Falta el nombre' };
+  if (actor.kind === 'remote' && actor.id !== song.addedById && singer.toLowerCase() !== actor.name?.toLowerCase()) {
+    return { ok: false, error: 'En los temas de otra persona solo podés ponerte vos' };
+  }
+  if (singer === song.singer) return { ok: true, room };
+
+  const queue = room.queue.map((s) => (s.id === songId ? { ...s, singer } : s));
+  // Quien lo deja no pierde el turno si no le queda otro tema; quien lo recibe, lo usa.
+  const stillSings = [room.current, ...queue].some((s) => s?.singer.toLowerCase() === song.singer.toLowerCase());
+  const turns = room.turns.filter(
+    (t) => t.toLowerCase() !== singer.toLowerCase() && (stillSings || t.toLowerCase() !== song.singer.toLowerCase()),
+  );
+  return { ok: true, room: { ...room, queue, turns: [...turns, singer] } };
 }
 
 export function setTitle(room: Room, songId: number, title: string): Room {

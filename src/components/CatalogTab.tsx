@@ -22,6 +22,7 @@ export default function CatalogTab({ self, singers, turns, emit }: { self: strin
   const [genre, setGenre] = useSessionState('karaoke:catalog:genre', '');
   const [filter, setFilter] = useSessionState('karaoke:catalog:filter', '');
   const [singer, setSinger] = useState('');
+  const [mine, setMine] = useSessionState('karaoke:singer:mine', false);
   const [partner, setPartner] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export default function CatalogTab({ self, singers, turns, emit }: { self: strin
     (s) => s.duet === duet && (!genre || s.genre === genre) && (!q || `${s.title} ${s.artist}`.toLowerCase().includes(q)),
   );
 
-  const who = resolveSinger(people, singer, defaultSinger(people, self, turns));
+  const who = resolveSinger(people, singer, defaultSinger(singers, self, turns, mine));
   const singerLabel = duet && partner.trim() ? `${who} y ${partner.trim()}` : who;
 
   async function add(song: CatalogSong) {
@@ -47,7 +48,7 @@ export default function CatalogTab({ self, singers, turns, emit }: { self: strin
     setBusy(null);
     if (r.ok) {
       setAddedIds((prev) => [...new Set([...prev, song.id])]);
-      if (!self) setSinger('');
+      setSinger('');
       setMsg(`✓ «${song.title}» agregada a la cola`);
     } else setMsg(r.error ?? 'No se pudo agregar');
   }
@@ -85,7 +86,7 @@ export default function CatalogTab({ self, singers, turns, emit }: { self: strin
         ))}
       </div>
 
-      <SingerSelect self={self} singers={singers} turns={turns} value={singer} onChange={setSinger} />
+      <SingerSelect self={self} singers={singers} turns={turns} value={singer} onChange={setSinger} mine={mine} onMine={setMine} />
       {duet && (
         <div className="flex items-center gap-2">
           <label className="text-sm text-violet-200/70">Con</label>
