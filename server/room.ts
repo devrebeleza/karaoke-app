@@ -31,6 +31,26 @@ export interface NewSong {
   addedById: string;
 }
 
+/**
+ * Ubica un tema nuevo en la cola alternando cantantes: el segundo tema de alguien va después del primero
+ * de cada uno de los demás, y así. El que suena cuenta. No cambia el orden de lo que ya estaba.
+ */
+function enqueue(current: Song, queue: readonly Song[], song: Song): Song[] {
+  const turns = new Map<string, number>();
+  /** Vuelta en la que le toca a este tema: cuántos tiene antes quien lo canta. */
+  const round = (s: Song) => {
+    const key = s.singer.toLowerCase();
+    const n = turns.get(key) ?? 0;
+    turns.set(key, n + 1);
+    return n;
+  };
+  round(current);
+  const rounds = queue.map(round);
+  const mine = round(song);
+  const at = rounds.findIndex((r) => r > mine);
+  return at < 0 ? [...queue, song] : [...queue.slice(0, at), song, ...queue.slice(at)];
+}
+
 /** Agrega un tema. Si no suena nada, empieza a sonar enseguida. */
 export function addSong(room: Room, input: NewSong): Result<{ room: Room; song: Song }> {
   const singer = input.singer.trim().slice(0, MAX_SINGER);
@@ -49,7 +69,7 @@ export function addSong(room: Room, input: NewSong): Result<{ room: Room; song: 
   const turns = [...room.turns.filter((t) => t.toLowerCase() !== singer.toLowerCase()), singer];
   const next: Room = { ...room, seq: song.id, turns };
   return room.current
-    ? { ok: true, song, room: { ...next, queue: [...room.queue, song] } }
+    ? { ok: true, song, room: { ...next, queue: enqueue(room.current, room.queue, song) } }
     : { ok: true, song, room: { ...next, current: song } };
 }
 

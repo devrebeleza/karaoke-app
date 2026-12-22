@@ -266,3 +266,22 @@ describe('removeSong', () => {
     expect(removeSong(room, 1, { kind: 'tv' })).toMatchObject({ ok: false });
   });
 });
+
+describe('la cola alterna cantantes', () => {
+  const fill = (singers: string[]) =>
+    singers.reduce((room, singer) => {
+      const r = addSong(room, { videoId: 'dQw4w9WgXcQ', singer, addedBy: 'TV', addedById: 'tv' });
+      if (!r.ok) throw new Error(r.error);
+      return r.room;
+    }, createRoom('1234'));
+  const order = (singers: string[]) => fill(singers).queue.map((s) => s.singer);
+
+  it('quien llega después no espera a que otro cante todos sus temas', () => {
+    expect(order(['Renzo', 'Renzo', 'Renzo', 'Ana'])).toEqual(['Ana', 'Renzo', 'Renzo']);
+    expect(order(['Renzo', 'Renzo', 'Renzo', 'Ana', 'Beto', 'Ana'])).toEqual(['Ana', 'Beto', 'Renzo', 'Ana', 'Renzo']);
+  });
+
+  it('con un solo cantante respeta el orden de pedido', () => {
+    expect(fill(['Renzo', 'Renzo', 'renzo']).queue.map((s) => s.id)).toEqual([2, 3]);
+  });
+});
