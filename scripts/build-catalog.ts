@@ -57,6 +57,9 @@ const REJECT = new Set([
   'Soledad Pastorutti|Sapo Cancionero',
 ]);
 
+/** Videos que oEmbed acepta pero el reproductor rechaza (error 150). */
+const BAD_IDS = new Set(['WWJmz0LTifE']);
+
 const seen = new Set<string>();
 const catalog: object[] = [];
 const missing: string[] = [];
@@ -66,7 +69,7 @@ for (const [artist, title, genre] of SONGS) {
   if (seen.has(key) || REJECT.has(`${artist}|${title}`)) continue;
   seen.add(key);
   try {
-    const results = await searchRetry(`${artist} ${title} karaoke`);
+    const results = (await searchRetry(`${artist} ${title} karaoke`)).filter((r) => !BAD_IDS.has(r.videoId));
     await sleep(700);
     const ok: SearchResult[] = [];
     let rest = results;
