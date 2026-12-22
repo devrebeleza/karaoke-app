@@ -42,6 +42,7 @@ function NamePrompt({ onSave }: { onSave(name: string): void }) {
 function RemoteRoom({ code, name }: { code: string; name: string }) {
   const { state, status, error, emit, fire } = useRoom(code, 'remote', name);
   const clientId = getClientId();
+  const [seenNotice, setSeenNotice] = useState<number | null>(null);
 
   if (status === 'error') {
     return (
@@ -66,6 +67,13 @@ function RemoteRoom({ code, name }: { code: string; name: string }) {
           <div>{status === 'online' ? `👥 ${state?.connected ?? 0}` : 'Conectando…'}</div>
         </div>
       </header>
+
+      {/* Temas que se cayeron después de agregados (la TV también lo muestra). */}
+      {state?.notice && state.notice.id !== seenNotice && (
+        <button className="mx-4 mb-2 rounded-xl bg-amber-500/95 px-4 py-2 text-left text-sm font-semibold text-black" onClick={() => setSeenNotice(state.notice!.id)}>
+          {state.notice.text} ✕
+        </button>
+      )}
 
       <div className="min-h-0 flex-1">
         <RoomPanel state={state} self={name} clientId={clientId} emit={emit} />

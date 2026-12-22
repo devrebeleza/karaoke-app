@@ -1,4 +1,4 @@
-import { YouTube } from 'youtube-sr';
+import { YouTube } from './youtubeSr';
 import { shuffle } from '../shared/shuffle';
 import { normalizeQuery, TtlCache } from './cache';
 

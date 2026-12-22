@@ -33,8 +33,17 @@ Si el celular no conecta, suele ser el firewall de Windows: permití Node.js en 
 
 ## Videos que no se pueden reproducir
 
-1. **Al agregar (servidor):** `checkVideo` consulta oEmbed de YouTube. Si el video no existe, es privado/eliminado (404/400) o tiene la inserción desactivada (401), se rechaza al instante con el motivo y no entra a la cola. Si no se puede verificar (red, límite de YouTube) se deja pasar.
-2. **Al reproducir (TV):** lo que oEmbed no ve (restricción por país o edad) sigue cayendo en el aviso + salto automático.
+Se busca detectarlos antes de que les toque sonar, en tres momentos:
+
+1. **Al agregar** (rechazo inmediato en el celular, no entra a la cola). Dos revisiones en paralelo:
+   - el servidor consulta oEmbed: video inexistente, privado, eliminado o con inserción desactivada;
+   - la TV lo carga sin reproducirlo en un reproductor oculto: ve bloqueos que oEmbed deja pasar (error 101/150).
+2. **En la cola:** la TV repasa los temas pendientes (por si se agregaron sin TV conectada o no contestó a tiempo) y quita los que fallan, con aviso en la TV y en los celulares.
+3. **Al reproducir:** último recurso, aviso + salto automático.
+
+La pestaña **Populares** elige, entre los videos de karaoke encontrados, el primero que se pueda insertar.
+
+Si algo no se puede verificar (sin TV, red lenta) el tema se acepta. Lo que solo falla al reproducir de verdad sigue llegando al paso 3.
 
 ## Publicarla en Render (gratis)
 

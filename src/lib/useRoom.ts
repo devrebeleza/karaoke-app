@@ -3,6 +3,7 @@ import { io, type Socket } from 'socket.io-client';
 import type { Reaction } from '../../shared/reactions';
 import type { RoomState } from '../../shared/types';
 import { getClientId } from './identity';
+import { probeVideo } from './probeVideo';
 
 export type Status = 'connecting' | 'online' | 'offline' | 'error';
 export type Ack = { ok: boolean; error?: string };
@@ -36,6 +37,10 @@ export function useRoom(code: string, role: 'tv' | 'remote', name = '', enabled 
     socket.on('disconnect', () => setStatus('offline'));
     socket.on('state', (s: RoomState) => setState(s));
     socket.on('reaction', (r: Reaction) => reactionRef.current?.(r));
+    // Solo se lo piden a la TV: probar un video antes de que entre a la cola.
+    socket.on('video:check', (p: { videoId: string }, reply: (r: unknown) => void) => {
+      void probeVideo(p.videoId).then(reply, () => reply(null));
+    });
     return () => {
       socket.disconnect();
       socketRef.current = null;
@@ -47,7 +52,8 @@ export function useRoom(code: string, role: 'tv' | 'remote', name = '', enabled 
       new Promise((resolve) => {
         const socket = socketRef.current;
         if (!socket?.connected) return resolve({ ok: false, error: 'Sin conexión' });
-        socket.timeout(5000).emit(event, payload, (err: Error | null, r: Ack) => resolve(err ? { ok: false, error: 'Sin respuesta' } : r));
+        // Agregar puede tardar: busca el video del catálogo y lo verifica.
+        socket.timeout(10000).emit(event, payload, (err: Error | null, r: Ack) => resolve(err ? { ok: false, error: 'Sin respuesta' } : r));
       }),
     [],
   );
