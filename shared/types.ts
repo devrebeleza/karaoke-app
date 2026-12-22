@@ -21,6 +21,8 @@ export interface RoomState {
   queue: Song[];
   /** Cantantes anotados, en el orden del último sorteo. */
   singers: string[];
+  /** Quienes ya tuvieron turno: primero el que hace más que no suma un tema, último el más reciente. */
+  turns: string[];
   notice: Notice | null;
   connected: number;
 }

@@ -17,7 +17,7 @@ interface Preview {
 }
 
 /** Lista pre-armada de canciones populares con letra (solistas y dúos). */
-export default function CatalogTab({ self, singers, pending, emit }: { self: string | null; singers: string[]; pending: string[]; emit: Emit }) {
+export default function CatalogTab({ self, singers, turns, emit }: { self: string | null; singers: string[]; turns: string[]; emit: Emit }) {
   const [duet, setDuet] = useSessionState('karaoke:catalog:duet', false);
   const [genre, setGenre] = useSessionState('karaoke:catalog:genre', '');
   const [filter, setFilter] = useSessionState('karaoke:catalog:filter', '');
@@ -35,7 +35,7 @@ export default function CatalogTab({ self, singers, pending, emit }: { self: str
     (s) => s.duet === duet && (!genre || s.genre === genre) && (!q || `${s.title} ${s.artist}`.toLowerCase().includes(q)),
   );
 
-  const who = resolveSinger(people, singer, defaultSinger(people, self, pending));
+  const who = resolveSinger(people, singer, defaultSinger(people, self, turns));
   const singerLabel = duet && partner.trim() ? `${who} y ${partner.trim()}` : who;
 
   async function add(song: CatalogSong) {
@@ -85,7 +85,7 @@ export default function CatalogTab({ self, singers, pending, emit }: { self: str
         ))}
       </div>
 
-      <SingerSelect self={self} singers={singers} pending={pending} value={singer} onChange={setSinger} />
+      <SingerSelect self={self} singers={singers} turns={turns} value={singer} onChange={setSinger} />
       {duet && (
         <div className="flex items-center gap-2">
           <label className="text-sm text-violet-200/70">Con</label>

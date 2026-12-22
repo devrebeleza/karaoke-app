@@ -107,7 +107,7 @@ export default function Tv() {
 
       {panelOpen && (
         <aside className="absolute bottom-0 right-0 top-20 z-20 w-full max-w-md rounded-tl-2xl border-l border-violet-500/30 bg-[#0b0614]/95 pt-3 shadow-2xl backdrop-blur">
-          <RoomPanel state={state} self={savedName || null} clientId={getClientId()} emit={emit} />
+          <RoomPanel isTv state={state} self={state?.singers.length ? null : savedName || null} clientId={getClientId()} emit={emit} />
         </aside>
       )}
 

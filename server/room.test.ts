@@ -12,6 +12,7 @@ import {
   shuffle,
   skipCurrent,
   type Room,
+  removeSong,
 } from './room';
 
 function add(room: Room, videoId: string, who = 'Ana', singer = who, id = `id-${who}`): Room {
@@ -220,5 +221,48 @@ describe('sorteo', () => {
     room = add(room, 'a1', 'Ana');
     const r = drawSingers(room);
     expect(r.ok && ids(r.room)).toEqual(['a1', 'x1']);
+  });
+});
+
+describe('turnos', () => {
+  const add = (room: ReturnType<typeof createRoom>, singer: string) => {
+    const r = addSong(room, { videoId: 'dQw4w9WgXcQ', singer, addedBy: 'TV', addedById: 'tv' });
+    if (!r.ok) throw new Error(r.error);
+    return r;
+  };
+
+  it('recuerda el orden aunque los temas ya se hayan cantado', () => {
+    let room = createRoom('1234');
+    for (const singer of ['Ana', 'Beto', 'ana']) {
+      const r = add(room, singer);
+      room = endSong(r.room, r.song.id);
+    }
+    expect(room.current).toBeNull();
+    expect(room.turns).toEqual(['Beto', 'ana']);
+  });
+});
+
+describe('removeSong', () => {
+  // Suena el tema 1 (de Ana); en cola, el 2 (de Beto).
+  const room = ['Ana', 'Beto'].reduce((acc, singer) => {
+    const r = addSong(acc, { videoId: 'dQw4w9WgXcQ', singer, addedBy: singer, addedById: singer });
+    if (!r.ok) throw new Error(r.error);
+    return r.room;
+  }, createRoom('1234'));
+
+  it.each([
+    ['la TV', { kind: 'tv' } as const],
+    ['quien lo pidió', { kind: 'remote', id: 'Beto' } as const],
+  ])('%s puede quitarlo, y quien cantaba no pierde el turno', (_quien, actor) => {
+    const r = removeSong(room, 2, actor);
+    expect(r.ok && [r.room.queue, r.room.turns]).toEqual([[], ['Ana']]);
+  });
+
+  it('otro celular no puede', () => {
+    expect(removeSong(room, 2, { kind: 'remote', id: 'Ana' })).toMatchObject({ ok: false });
+  });
+
+  it('el que suena no se quita', () => {
+    expect(removeSong(room, 1, { kind: 'tv' })).toMatchObject({ ok: false });
   });
 });
