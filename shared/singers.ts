@@ -4,14 +4,15 @@ export function singerOptions(self: string | null, singers: string[]): string[] 
 }
 
 /**
- * Cantante sugerido. Con nombre propio (celular), uno mismo. Sin nombre (la TV), el anotado con menos temas
- * pendientes (suena o está en cola); a igualdad, el primero de la lista. Así los turnos rotan solos.
+ * Cantante sugerido. Con nombre propio (celular), uno mismo. Sin nombre (la TV), primero quien todavía
+ * no tuvo turno (en orden de lista) y después quien hace más que no suma un tema. Recuerda también los
+ * temas ya cantados, así los turnos siguen rotando aunque la cola se vacíe.
  */
-export function defaultSinger(options: string[], self: string | null, pending: string[]): string {
+export function defaultSinger(options: string[], self: string | null, turns: string[]): string {
   if (self) return self;
   if (options.length === 0) return '';
-  const count = (name: string) => pending.filter((p) => p.toLowerCase() === name.toLowerCase()).length;
-  return options.reduce((best, o) => (count(o) < count(best) ? o : best), options[0]);
+  const last = (name: string) => turns.findIndex((t) => t.toLowerCase() === name.toLowerCase());
+  return options.reduce((best, o) => (last(o) < last(best) ? o : best), options[0]);
 }
 
 /** El valor elegido si sigue siendo válido; si no, `fallback`. Sin opciones, el nombre escrito a mano. */

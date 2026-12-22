@@ -6,6 +6,7 @@ import {
   drawSingers,
   endSong,
   removeSinger,
+  removeSong,
   reportError,
   setTitle,
   skipCurrent,
@@ -103,6 +104,11 @@ export class RoomStore {
   skip(code: string, actor: Actor): Result<object> {
     const room = this.rooms.get(code);
     return room ? this.apply(code, skipCurrent(room, actor)) : { ok: false, error: 'No existe esa sala' };
+  }
+
+  removeSong(code: string, songId: number, actor: Actor): Result<object> {
+    const room = this.rooms.get(code);
+    return room ? this.apply(code, removeSong(room, songId, actor)) : { ok: false, error: 'No existe esa sala' };
   }
 
   ended(code: string, songId: number): void {

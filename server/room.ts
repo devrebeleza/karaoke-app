@@ -21,7 +21,7 @@ export const MAX_NAME = 30;
 export const MAX_SINGER = 62;
 
 export function createRoom(code: string): Room {
-  return { code, current: null, queue: [], singers: [], notice: null, seq: 0 };
+  return { code, current: null, queue: [], singers: [], turns: [], notice: null, seq: 0 };
 }
 
 export interface NewSong {
@@ -46,7 +46,8 @@ export function addSong(room: Room, input: NewSong): Result<{ room: Room; song: 
     addedBy,
     addedById: input.addedById,
   };
-  const next: Room = { ...room, seq: song.id };
+  const turns = [...room.turns.filter((t) => t.toLowerCase() !== singer.toLowerCase()), singer];
+  const next: Room = { ...room, seq: song.id, turns };
   return room.current
     ? { ok: true, song, room: { ...next, queue: [...room.queue, song] } }
     : { ok: true, song, room: { ...next, current: song } };
@@ -93,6 +94,21 @@ export function skipCurrent(room: Room, actor: Actor): Result<{ room: Room }> {
     return { ok: false, error: 'Solo quien pidió la canción puede saltarla' };
   }
   return { ok: true, room: advance(room) };
+}
+
+/** Quita un tema de la cola (no el que suena: ese se salta). La TV puede quitar cualquiera; un celular, los que pidió. */
+export function removeSong(room: Room, songId: number, actor: Actor): Result<{ room: Room }> {
+  const song = room.queue.find((s) => s.id === songId);
+  if (!song) return { ok: false, error: 'Ese tema ya no está en la cola' };
+  if (actor.kind === 'remote' && actor.id !== song.addedById) {
+    return { ok: false, error: 'Solo quien pidió la canción puede quitarla' };
+  }
+  const queue = room.queue.filter((s) => s.id !== songId);
+  // Si a quien cantaba no le queda ningún tema, no perdió el turno.
+  const singer = song.singer.toLowerCase();
+  const stillSings = [room.current, ...queue].some((s) => s?.singer.toLowerCase() === singer);
+  const turns = stillSings ? room.turns : room.turns.filter((t) => t.toLowerCase() !== singer);
+  return { ok: true, room: { ...room, queue, turns } };
 }
 
 export function setTitle(room: Room, songId: number, title: string): Room {

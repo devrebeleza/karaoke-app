@@ -8,12 +8,13 @@ describe('cantantes sugeridos', () => {
     expect(defaultSinger(options, 'Ana', ['Ana', 'Ana'])).toBe('Ana');
   });
 
-  it('desde la TV rota: elige al que tiene menos temas pendientes', () => {
+  it('desde la TV rota: primero quien no cantó, después quien hace más que no canta', () => {
     const options = singerOptions(null, ['Ana', 'Beto', 'Cami']);
     expect(defaultSinger(options, null, [])).toBe('Ana');
     expect(defaultSinger(options, null, ['Ana'])).toBe('Beto');
     expect(defaultSinger(options, null, ['Ana', 'beto'])).toBe('Cami');
-    expect(defaultSinger(options, null, ['Ana', 'Beto', 'Cami', 'Ana'])).toBe('Beto');
+    expect(defaultSinger(options, null, ['Ana', 'Beto', 'Cami'])).toBe('Ana');
+    expect(defaultSinger(options, null, ['Beto', 'Cami', 'Ana'])).toBe('Beto');
   });
 
   it('sin cantantes y sin nombre no hay sugerencia', () => {
