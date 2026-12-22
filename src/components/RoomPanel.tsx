@@ -14,9 +14,9 @@ type Tab = 'add' | 'popular' | 'queue' | 'singers';
 
 /** Pestañas Agregar / En cola / Cantantes. Las usan el celular y la TV (en la PC). */
 /** `self`: nombre propio para poder cantar; null en la TV si no tiene nombre guardado. */
-export default function RoomPanel({ state, self, clientId, emit }: { state: RoomState | null; self: string | null; clientId: string; emit: Emit }) {
+export default function RoomPanel({ state, self, clientId, emit, isTv = false }: { state: RoomState | null; self: string | null; clientId: string; emit: Emit; isTv?: boolean }) {
   const [tab, setTab] = useSessionState<Tab>('karaoke:tab', 'add');
-  const pending = [...(state?.current ? [state.current.singer] : []), ...(state?.queue.map((q) => q.singer) ?? [])];
+  const turns = state?.turns ?? [];
   const total = (state?.current ? 1 : 0) + (state?.queue.length ?? 0);
   const tabs: [Tab, string][] = [
     ['add', 'Buscar'],
@@ -38,9 +38,9 @@ export default function RoomPanel({ state, self, clientId, emit }: { state: Room
         ))}
       </nav>
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        {tab === 'add' && <AddTab self={self} singers={state?.singers ?? []} pending={pending} emit={emit} />}
-        {tab === 'popular' && <CatalogTab self={self} singers={state?.singers ?? []} pending={pending} emit={emit} />}
-        {tab === 'queue' && <QueueTab state={state} clientId={clientId} emit={emit} />}
+        {tab === 'add' && <AddTab self={self} singers={state?.singers ?? []} turns={turns} emit={emit} />}
+        {tab === 'popular' && <CatalogTab self={self} singers={state?.singers ?? []} turns={turns} emit={emit} />}
+        {tab === 'queue' && <QueueTab state={state} clientId={clientId} isTv={isTv} emit={emit} />}
         {tab === 'singers' && <SingersTab singers={state?.singers ?? []} emit={emit} />}
       </div>
     </div>
@@ -69,7 +69,7 @@ const PREVIEW_SECONDS = 15;
 const previewStart = (seconds: number) => (seconds > 90 ? 30 : Math.floor(seconds * 0.25));
 const formatViews = (n: number) => new Intl.NumberFormat('es', { notation: 'compact' }).format(n);
 
-function AddTab({ self, singers, pending, emit }: { self: string | null; singers: string[]; pending: string[]; emit: Emit }) {
+function AddTab({ self, singers, turns, emit }: { self: string | null; singers: string[]; turns: string[]; emit: Emit }) {
   const [query, setQuery] = useSessionState('karaoke:query', '');
   const [karaoke, setKaraoke] = useState(true);
   const [local, setLocal] = useSessionState('karaoke:local', false);
@@ -86,7 +86,7 @@ function AddTab({ self, singers, pending, emit }: { self: string | null; singers
   const added = new Set(addedIds);
   const [preview, setPreview] = useState<string | null>(null);
   const options = singerOptions(self, singers);
-  const who = resolveSinger(options, singer, defaultSinger(options, self, pending));
+  const who = resolveSinger(options, singer, defaultSinger(options, self, turns));
 
   // Autocompletado (datalist nativo) con una pequeña espera entre teclas.
   useEffect(() => {
@@ -138,14 +138,14 @@ function AddTab({ self, singers, pending, emit }: { self: string | null; singers
     if (r.ok) {
       clear?.();
       if (videoId) setAddedIds((prev) => [...new Set([...prev, videoId])]);
-      if (!self) setSinger(''); // en la TV el siguiente tema vuelve a sugerir al que menos canta
+      if (!self) setSinger(''); // en la TV el siguiente tema sugiere a quien le toca
       setMsg('✓ Agregada a la cola');
     } else setMsg(r.error ?? 'No se pudo agregar');
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <SingerSelect self={self} singers={singers} pending={pending} value={singer} onChange={setSinger} />
+      <SingerSelect self={self} singers={singers} turns={turns} value={singer} onChange={setSinger} />
 
       <form onSubmit={search} className="flex flex-col gap-2">
         <div className="flex gap-2">
@@ -239,8 +239,9 @@ function AddTab({ self, singers, pending, emit }: { self: string | null; singers
   );
 }
 
-function QueueTab({ state, clientId, emit }: { state: ReturnType<typeof useRoom>['state']; clientId: string; emit: Emit }) {
+function QueueTab({ state, clientId, isTv, emit }: { state: ReturnType<typeof useRoom>['state']; clientId: string; isTv: boolean; emit: Emit }) {
   const [msg, setMsg] = useState('');
+  const [confirming, setConfirming] = useState<number | null>(null); // se quita con un segundo toque
   if (!state) return <p className="text-violet-200/60">Cargando…</p>;
   if (!state.current) return <p className="text-violet-200/60">No hay canciones. ¡Agregá la primera!</p>;
 
@@ -257,6 +258,20 @@ function QueueTab({ state, clientId, emit }: { state: ReturnType<typeof useRoom>
           onClick={async () => setMsg((await emit('song:skip')).error ?? '')}
         >
           ⏭ Saltar
+        </button>
+      )}
+      {!now && (isTv || s.addedById === clientId) && (
+        <button
+          className={`mt-2 rounded-lg px-3 py-1.5 text-sm font-semibold ${confirming === s.id ? 'bg-rose-600' : 'bg-white/10 hover:bg-rose-600'}`}
+          aria-label={`Quitar ${songLabel(s)} de la cola`}
+          onBlur={() => setConfirming(null)}
+          onClick={async () => {
+            if (confirming !== s.id) return setConfirming(s.id);
+            setConfirming(null);
+            setMsg((await emit('song:remove', { songId: s.id })).error ?? '');
+          }}
+        >
+          {confirming === s.id ? '¿Quitar? Tocá de nuevo' : '🗑 Quitar'}
         </button>
       )}
     </li>

@@ -5,7 +5,7 @@ import { field } from './ui';
  * Selector de «Canta». Desde la TV no hay nombre propio: se elige entre los cantantes anotados, o se escribe
  * uno si todavía no hay ninguno. Con un solo candidato propio (el celular sin cantantes anotados) no se muestra.
  */
-export default function SingerSelect({ self, singers, pending, value, onChange }: { self: string | null; singers: string[]; pending: string[]; value: string; onChange(v: string): void }) {
+export default function SingerSelect({ self, singers, turns, value, onChange }: { self: string | null; singers: string[]; turns: string[]; value: string; onChange(v: string): void }) {
   const options = singerOptions(self, singers);
   if (options.length === 0) {
     return (
@@ -16,7 +16,7 @@ export default function SingerSelect({ self, singers, pending, value, onChange }
     );
   }
   if (options.length === 1 && self) return null;
-  const who = resolveSinger(options, value, defaultSinger(options, self, pending));
+  const who = resolveSinger(options, value, defaultSinger(options, self, turns));
   return (
     <div className="flex items-center gap-2">
       <label className="text-sm text-violet-200/70">Canta</label>
